@@ -9,8 +9,12 @@
 #include "llvm/type_definition.h"
 
 #include <assert.h>
+#include <errno.h>
+#include <inttypes.h>
 #include <stdio.h>
 #include <string.h>
+
+#define INT_BASE 10
 
 static const DataType LENGTH_TYPE = {.d_kind = D_PRIMITIVE, .d_union = {.p_type = P_I32}};
 
@@ -20,6 +24,8 @@ unsigned char analyse_array_length_access(StructAccess *struct_access, const Dat
                                           const Identifier *ident);
 unsigned char analyse_struct_field_access(SemaState *state, StructAccess *struct_access, const DataType *expr_type,
                                           const Identifier *ident);
+unsigned char convert_signed_int_to_lit(Literal *literal, const char *int_str);
+unsigned char convert_unsigned_int_to_lit(Literal *literal, const char *int_str);
 
 unsigned char analyse_func_call(SemaState *state, const FunctionCall *func_call, const DataType *expr_type) {
   const Function *func = get_function(&state->functions, func_call->name);
@@ -195,13 +201,20 @@ unsigned char analyse_array_access(SemaState *state, ArrayAccess *array_access, 
   }
   assert(ident->d_type.d_kind == D_ARRAY);
 
-  long long int_val;
   // TODO: Test what happens with negative array access
-  if (tok_to_integer(&int_val, array_access->idx_tok, false) != 0) {
+  char *int_str = numeric_tok_to_str(array_access->idx_tok, false);
+  if (int_str == NULL) {
     return 1;
   }
 
-  array_access->idx = (size_t)int_val;
+  char *parse_end_ptr;
+  const uintmax_t parsed_int = strtoumax(int_str, &parse_end_ptr, INT_BASE);
+  if (*parse_end_ptr != '\0') {
+    fprintf(stderr, "Failed to convert numerical token %s into index\n", int_str);
+    return 1;
+  }
+
+  array_access->idx = (size_t)parsed_int;
 
   int64_t length = ident->d_type.d_union.a_type.length;
   if (length != -1 && array_access->idx >= (size_t)length) {
@@ -227,41 +240,115 @@ unsigned char analyse_numeric_literal(Literal *lit, bool is_negative, const Data
   lit->d_type = expr_type;
   assert(lit->d_type->d_kind == D_PRIMITIVE);
 
-  long long int_val;
-  if (tok_to_integer(&int_val, lit->tok, is_negative) != 0) {
+  char *numeric_str = numeric_tok_to_str(lit->tok, is_negative);
+  if (numeric_str == NULL) {
     return 1;
   }
 
-  switch (lit->d_type->d_union.p_type) {
+  const PrimitiveType p_type = lit->d_type->d_union.p_type;
+
+  unsigned char result = 0;
+  if (p_type == P_I8 || p_type == P_I16 || p_type == P_I32 || p_type == P_I64) {
+    result = convert_signed_int_to_lit(lit, numeric_str);
+  } else {
+    result = convert_unsigned_int_to_lit(lit, numeric_str);
+  }
+
+  free(numeric_str);
+  return result;
+}
+
+unsigned char convert_signed_int_to_lit(Literal *literal, const char *int_str) {
+  assert(literal->d_type->d_kind == D_PRIMITIVE);
+
+  char *parse_end_ptr;
+  const intmax_t parsed_int = strtoimax(int_str, &parse_end_ptr, INT_BASE);
+  if (*parse_end_ptr != '\0' || errno == ERANGE) {
+    fprintf(stderr, "Failed to convert numerical token %s into integer\n", int_str);
+    return 1;
+  }
+
+  switch (literal->d_type->d_union.p_type) {
   case P_I8:
-    if (!is_number_in_range(int_val, INT8_MIN, INT8_MAX)) {
-      fprintf(stderr, "Value %lld does not fit in i8 integer\n", int_val);
+    if (!number_in_range(parsed_int, INT8_MIN, INT8_MAX)) {
+      fprintf(stderr, "Value %jd does not fit in i8 integer\n", parsed_int);
       return 1;
     }
-    lit->l_union.i8 = (int8_t)int_val;
-    break;
+    literal->l_union.i8 = (int8_t)parsed_int;
+    return 0;
   case P_I16:
-    if (!is_number_in_range(int_val, INT16_MIN, INT16_MAX)) {
-      fprintf(stderr, "Value %lld does not fit in i16 integer\n", int_val);
+    if (!number_in_range(parsed_int, INT16_MIN, INT16_MAX)) {
+      fprintf(stderr, "Value %jd does not fit in i16 integer\n", parsed_int);
       return 1;
     }
-    lit->l_union.i16 = (int16_t)int_val;
-    break;
+    literal->l_union.i16 = (int16_t)parsed_int;
+    return 0;
   case P_I32:
-    if (!is_number_in_range(int_val, INT32_MIN, INT32_MAX)) {
-      fprintf(stderr, "Value %lld does not fit in i32 integer\n", int_val);
+    if (!number_in_range(parsed_int, INT32_MIN, INT32_MAX)) {
+      fprintf(stderr, "Value %jd does not fit in i32 integer\n", parsed_int);
       return 1;
     }
-    lit->l_union.i32 = (int32_t)int_val;
-    break;
+    literal->l_union.i32 = (int32_t)parsed_int;
+    return 0;
   case P_I64:
-    lit->l_union.i64 = (int64_t)int_val;
-    break;
+    if (!number_in_range(parsed_int, INT64_MIN, INT64_MAX)) {
+      fprintf(stderr, "Value %jd does not fit in i64 integer\n", parsed_int);
+      return 1;
+    }
+    literal->l_union.i64 = (int64_t)parsed_int;
+    return 0;
   default:
     assert(false);
   }
+}
 
-  return 0;
+unsigned char convert_unsigned_int_to_lit(Literal *literal, const char *int_str) {
+  assert(literal->d_type->d_kind == D_PRIMITIVE);
+
+  if (int_str[0] == '-') {
+    fprintf(stderr, "Unable to convert negative value %s to unsigned integer\n", int_str);
+    return 1;
+  }
+
+  char *parse_end_ptr;
+  const uintmax_t parsed_int = strtoumax(int_str, &parse_end_ptr, INT_BASE);
+  if (*parse_end_ptr != '\0' || errno == ERANGE) {
+    fprintf(stderr, "Failed to convert numerical token %s into integer\n", int_str);
+    return 1;
+  }
+
+  switch (literal->d_type->d_union.p_type) {
+  case P_U8:
+    if (!number_in_range(parsed_int, 0, UINT8_MAX)) {
+      fprintf(stderr, "Value %jd does not fit in u8 integer\n", parsed_int);
+      return 1;
+    }
+    literal->l_union.u8 = (uint8_t)parsed_int;
+    return 0;
+  case P_U16:
+    if (!number_in_range(parsed_int, 0, UINT16_MAX)) {
+      fprintf(stderr, "Value %jd does not fit in u16 integer\n", parsed_int);
+      return 1;
+    }
+    literal->l_union.u16 = (uint16_t)parsed_int;
+    return 0;
+  case P_U32:
+    if (!number_in_range(parsed_int, 0, UINT32_MAX)) {
+      fprintf(stderr, "Value %jd does not fit in u32 integer\n", parsed_int);
+      return 1;
+    }
+    literal->l_union.u32 = (uint32_t)parsed_int;
+    return 0;
+  case P_U64:
+    if (!number_in_range(parsed_int, 0, UINT64_MAX)) {
+      fprintf(stderr, "Value %jd does not fit in u64 integer\n", parsed_int);
+      return 1;
+    }
+    literal->l_union.u64 = (uint64_t)parsed_int;
+    return 0;
+  default:
+    assert(false);
+  }
 }
 
 int field_assignment_compare(const void *item1, const void *item2) {

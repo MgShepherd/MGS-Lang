@@ -66,14 +66,14 @@ unsigned char analyse_dec_statement(SemaState *state, DeclarationStatement *dec)
     return 1;
   }
 
-  unsigned char result = analyse_expression(state, &dec->expr, &dec->d_type);
-  if (result != 0) {
-    return result;
-  }
-
   if (analyse_data_type(state, &dec->d_type, &dec->expr) != 0) {
     fprintf(stderr, "Failed to analyse data type for declaration statement\n");
     return 1;
+  }
+
+  unsigned char result = analyse_expression(state, &dec->expr, &dec->d_type);
+  if (result != 0) {
+    return result;
   }
 
   Identifier *ident = &state->program->identifiers.elements[dec->ident_idx];

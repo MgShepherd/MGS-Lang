@@ -1,6 +1,8 @@
 #include "sema/data_type.h"
+#include "parsing/type.h"
 #include "sema/utils.h"
 #include <assert.h>
+#include <stdio.h>
 
 int64_t get_array_length(SemaState *state, const Expression *expr);
 
@@ -10,6 +12,13 @@ unsigned char analyse_data_type(SemaState *state, DataType *d_type, const Expres
 
     if (!state->requires_array_type) {
       state->requires_array_type = true;
+    }
+  } else if (d_type->d_kind == D_STRUCT) {
+    const StructType *struct_type = &d_type->d_union.s_type;
+    const TypeDefinition *object_type = get_type_def(&state->type_defs, struct_type->name);
+    if (object_type == NULL) {
+      fprintf(stderr, "Undefined type: %s\n", struct_type->name);
+      return 1;
     }
   }
   return 0;

@@ -104,9 +104,10 @@ unsigned char process_word_token(Token *token, const char *input, size_t input_l
   static const TokenMapping keyword_mappings[] = {
       {.key = "func", .value = T_FUNCTION}, {.key = "return", .value = T_RETURN}, {.key = "var", .value = T_VAR},
       {.key = "i32", .value = T_I32},       {.key = "i64", .value = T_I64},       {.key = "i8", .value = T_I8},
-      {.key = "i16", .value = T_I16},       {.key = "bool", .value = T_BOOL},     {.key = "true", .value = T_TRUE},
-      {.key = "false", .value = T_FALSE},   {.key = "if", .value = T_IF},         {.key = "else", .value = T_ELSE},
-      {.key = "void", .value = T_VOID},     {.key = "struct", .value = T_STRUCT},
+      {.key = "i16", .value = T_I16},       {.key = "u8", .value = T_U8},         {.key = "u16", .value = T_U16},
+      {.key = "u32", .value = T_U32},       {.key = "u64", .value = T_U64},       {.key = "bool", .value = T_BOOL},
+      {.key = "true", .value = T_TRUE},     {.key = "false", .value = T_FALSE},   {.key = "if", .value = T_IF},
+      {.key = "else", .value = T_ELSE},     {.key = "void", .value = T_VOID},     {.key = "struct", .value = T_STRUCT},
   };
 
   const size_t tok_start = *idx;

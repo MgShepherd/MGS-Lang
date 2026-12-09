@@ -13,6 +13,10 @@
   X(T_I16)                                                                                                             \
   X(T_I32)                                                                                                             \
   X(T_I64)                                                                                                             \
+  X(T_U8)                                                                                                              \
+  X(T_U16)                                                                                                             \
+  X(T_U32)                                                                                                             \
+  X(T_U64)                                                                                                             \
   X(T_VOID)                                                                                                            \
   X(T_BOOL)                                                                                                            \
   X(T_TRUE)                                                                                                            \

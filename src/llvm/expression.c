@@ -136,14 +136,26 @@ LLVMValueRef build_literal(const IRState *state, const Literal *literal, const L
   case P_I8:
     lit = LLVMConstInt(p_type, literal->l_union.i8, false);
     break;
+  case P_U8:
+    lit = LLVMConstInt(p_type, literal->l_union.u8, false);
+    break;
   case P_I16:
     lit = LLVMConstInt(p_type, literal->l_union.i16, false);
+    break;
+  case P_U16:
+    lit = LLVMConstInt(p_type, literal->l_union.u16, false);
     break;
   case P_I32:
     lit = LLVMConstInt(p_type, literal->l_union.i32, false);
     break;
+  case P_U32:
+    lit = LLVMConstInt(p_type, literal->l_union.u32, false);
+    break;
   case P_I64:
     lit = LLVMConstInt(p_type, literal->l_union.i64, false);
+    break;
+  case P_U64:
+    lit = LLVMConstInt(p_type, literal->l_union.u64, false);
     break;
   case P_BOOL:
     lit = LLVMConstInt(p_type, literal->l_union.b, false);

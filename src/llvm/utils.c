@@ -71,14 +71,17 @@ LLVMTypeRef get_type(IRState *state, const DataType *d_type) {
 }
 
 LLVMTypeRef get_primitive_type(const IRState *state, PrimitiveType p_type) {
-
   switch (p_type) {
   case P_I8:
+  case P_U8:
     return LLVMInt8TypeInContext(state->context);
+  case P_U16:
   case P_I16:
     return LLVMInt16TypeInContext(state->context);
+  case P_U32:
   case P_I32:
     return LLVMInt32TypeInContext(state->context);
+  case P_U64:
   case P_I64:
     return LLVMInt64TypeInContext(state->context);
   case P_BOOL:

@@ -15,6 +15,9 @@
 unsigned char parse_program(Program *program, const Tokens *tokens) {
   assert(tokens != NULL && tokens->count > 0);
 
+  program->identifiers.elements = NULL;
+  program->type_defs.elements = NULL;
+
   size_t capacity = tokens->count * FUNCTION_ARRAY_LEN_FACTOR;
   // Guard against getting 0 capacity when token input size is very small
   if (capacity == 0) {

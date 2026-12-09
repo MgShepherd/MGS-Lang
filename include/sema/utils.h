@@ -3,6 +3,8 @@
 
 #include "sema/program.h"
 
+#define number_in_range(val, min, max) (val >= min && val <= max)
+
 /**
  * get_identifier will get any identifier with a matching name which is in the current scope
  * Will return NULL if no identifier can be found
@@ -17,9 +19,16 @@ bool is_identifier_in_scope(const Scopes *scopes, const Identifier *identifier);
 
 bool is_integer_type(const DataType *d_type);
 
-bool is_number_in_range(long long input, long long min, long long max);
-
-unsigned char tok_to_integer(long long *output_num, const Token *tok, bool is_negative);
+/**
+ * Converts a token containing a numerical value into the string representation of that number
+ * Numerical value will have a leading '+' or '-' depending on is_negative
+ * Allocates output string on the heap, so needs to be freed by the caller
+ *
+ * @param tok         - The token containing the numerical value
+ * @param is_negative - Whether the numerical value stored in tok is positive or negative
+ * @return The string representation of the token - if processing failed, NULL will be returned
+ */
+char *numeric_tok_to_str(const Token *tok, bool is_negative);
 
 bool is_void_type(const DataType *d_type);
 

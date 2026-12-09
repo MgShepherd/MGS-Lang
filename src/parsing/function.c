@@ -23,6 +23,8 @@ void function_free(Function *function) {
 }
 
 unsigned char parse_function(Function *function, ParseState *state) {
+  function->param_types = NULL;
+
   const Token *ident_tok = expect_next(T_IDENTIFIER, state);
   if (ident_tok == NULL) {
     fprintf(stderr, "Failed to get identifier for function\n");

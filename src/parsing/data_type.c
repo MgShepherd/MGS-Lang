@@ -96,6 +96,7 @@ void data_type_free(DataType *data_type) {
 
 unsigned char parse_primitive(PrimitiveType *p_type, ParseState *state) {
   const TokenType next_type = state->tokens->elements[(state->idx)++].t_type;
+  // TODO: For parse_primitive flow, we are calling tok_to_primitive_type twice for no reason, can we improve this
   *p_type = tok_to_primitive_type(next_type);
   if (p_type == P_NONE) {
     fprintf(stderr, "Failed to covert token type %s into primitive data type\n", t_type_to_string(next_type));

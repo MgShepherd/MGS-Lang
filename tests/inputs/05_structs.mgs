@@ -361,3 +361,11 @@ main: func() -> i64 {
 	me.other = 27;
 	return me.age;
 }
+
+-- TEST attempting to use non-existant struct
+-- EXPECTED_COMPILATION_ERROR  Undefined type: Person
+main: func() -> i64 {
+	me: Person = { age = 26, is_programmer = true };
+	me.other = 27;
+	return me.age;
+}

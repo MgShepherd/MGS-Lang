@@ -24,7 +24,11 @@
   X(P_I8)                                                                                                              \
   X(P_I16)                                                                                                             \
   X(P_I32)                                                                                                             \
-  X(P_I64)
+  X(P_I64)                                                                                                             \
+  X(P_U8)                                                                                                              \
+  X(P_U16)                                                                                                             \
+  X(P_U32)                                                                                                             \
+  X(P_U64)
 
 #define OPERATOR_TYPES                                                                                                 \
   X(O_NONE)                                                                                                            \
@@ -105,6 +109,10 @@ typedef union {
   int16_t i16;
   int32_t i32;
   int64_t i64;
+  uint8_t u8;
+  uint16_t u16;
+  uint32_t u32;
+  uint64_t u64;
   bool b;
 } LiteralUnion;
 

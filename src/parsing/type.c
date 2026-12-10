@@ -84,6 +84,8 @@ PrimitiveType tok_to_primitive_type(TokenType t_type) {
     return P_U64;
   case T_BOOL:
     return P_BOOL;
+  case T_CHAR:
+    return P_CHAR;
   case T_VOID:
     return P_VOID;
   default:

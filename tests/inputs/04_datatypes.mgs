@@ -18,6 +18,14 @@ main: func() -> u64 {
 	return my_u64;
 }
 
+-- TEST character type
+-- EXPECTED_STATUS_CODE 100
+main: func() -> u64 {
+  my_char: var char = 'a';
+	my_char = '8';
+	return 100;
+}
+
 -- TEST cannot add integers of different types
 -- EXPECTED_COMPILATION_ERROR Variable my_i32 does not have expected type P_I64
 main: func() -> i32 {
@@ -81,4 +89,25 @@ main: func() -> i64 {
 main: func() -> u64 {
 	my_u64: u64 = -9223372036854775809;
 	return my_u64;
+}
+
+-- TEST Attempting to store multiple characters in single character variable
+-- EXPECTED_COMPILATION_ERROR Failed to process token starting from: e
+main: func() -> i8 {
+	my_char: char = 'test';
+	return 100;
+}
+
+-- TEST Attempting to store character as u8
+-- EXPECTED_COMPILATION_ERROR Character literal t used in non-character expression type P_U8
+main: func() -> u8 {
+	my_char: u8 = 't';
+	return my_char;
+}
+
+-- TEST Attempting to return char from main function
+-- EXPECTED_COMPILATION_ERROR Return type from main function must be an integer type
+main: func() -> char {
+	my_char: char = 't';
+	return my_char;
 }

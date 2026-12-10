@@ -4,6 +4,15 @@
 #include "lexer.h"
 #include "parsing/type.h"
 
+/**
+ * program_init will setup the program so that it can be used
+ * Must by called before attempting to parse program
+ * This will set all program data to NULL as a default value
+ *
+ * @param program - The program to initialise
+ */
+void program_init(Program *program);
+
 /*
  * parse_program will convert the filled tokens into a Program Syntax Tree
  * Will output result into the program arguement - will overwrite any existing data

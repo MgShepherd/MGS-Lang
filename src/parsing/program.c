@@ -12,11 +12,14 @@
 #define FUNCTION_ARRAY_LEN_FACTOR 0.1
 #define USER_TYPES_ARRAY_LEN 10
 
-unsigned char parse_program(Program *program, const Tokens *tokens) {
-  assert(tokens != NULL && tokens->count > 0);
-
+void program_init(Program *program) {
   program->identifiers.elements = NULL;
   program->type_defs.elements = NULL;
+  program->functions.elements = NULL;
+}
+
+unsigned char parse_program(Program *program, const Tokens *tokens) {
+  assert(tokens != NULL && tokens->count > 0);
 
   size_t capacity = tokens->count * FUNCTION_ARRAY_LEN_FACTOR;
   // Guard against getting 0 capacity when token input size is very small

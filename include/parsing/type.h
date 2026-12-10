@@ -20,6 +20,7 @@
 #define PRIMITIVE_TYPES                                                                                                \
   X(P_NONE)                                                                                                            \
   X(P_BOOL)                                                                                                            \
+  X(P_CHAR)                                                                                                            \
   X(P_VOID)                                                                                                            \
   X(P_I8)                                                                                                              \
   X(P_I16)                                                                                                             \
@@ -110,6 +111,8 @@ typedef union {
   int32_t i32;
   int64_t i64;
   uint8_t u8;
+  // char is a reserved word
+  char chr;
   uint16_t u16;
   uint32_t u32;
   uint64_t u64;
@@ -213,6 +216,7 @@ typedef struct {
 } ArrayLiteral;
 
 typedef struct {
+  // TODO: Doesn't really make sense to call this literal as there are other literals e.g. ArrayLiteral
   Literal lit;
   IdentifierKey ident_key;
   FunctionCall func_call;

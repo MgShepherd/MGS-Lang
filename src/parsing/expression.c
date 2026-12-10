@@ -220,6 +220,7 @@ unsigned char parse_terminal_expr(TerminalExpr *term, ParseState *state) {
     return 0;
   }
 
+  // TODO: Doesn't make sense as parse_literal, we are already parsing a lot of literals separately
   if (parse_literal(&term->item.t_union.lit, state) != 0) {
     return 1;
   }
@@ -287,10 +288,10 @@ unsigned char parse_field_assignments(FieldAssignments *field_assignments, Parse
 }
 
 unsigned char parse_literal(Literal *lit, ParseState *state) {
-  static const TokenType LITERAL_TOKEN_TYPES[] = {T_NUMERIC_LIT, T_TRUE, T_FALSE};
-  static const size_t LITERAL_TOKEN_LEN = sizeof(LITERAL_TOKEN_TYPES) / sizeof(TokenType);
-
   const Token *next = &state->tokens->elements[(state->idx)++];
+
+  static const TokenType LITERAL_TOKEN_TYPES[] = {T_NUMERIC_LIT, T_TRUE, T_FALSE, T_CHARACTER_LIT};
+  static const size_t LITERAL_TOKEN_LEN = sizeof(LITERAL_TOKEN_TYPES) / sizeof(TokenType);
 
   for (size_t i = 0; i < LITERAL_TOKEN_LEN; i++) {
     if (next->t_type == LITERAL_TOKEN_TYPES[i]) {

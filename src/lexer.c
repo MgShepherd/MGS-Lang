@@ -14,6 +14,7 @@
 unsigned char get_next_token(Token *tok, const char *input, size_t *i);
 unsigned char process_next_token(Token *token, const char *input, size_t input_len, size_t *idx);
 unsigned char process_word_token(Token *token, const char *input, size_t input_len, size_t *idx);
+unsigned char process_character_token(Token *token, const char *input, size_t input_len, size_t *idx);
 unsigned char process_number_token(Token *token, const char *input, size_t input_len, size_t *idx);
 unsigned char process_symbol_token(Token *token, const char *input, size_t input_len, size_t *idx);
 void process_comment(const char *input, size_t input_len, size_t *idx);
@@ -97,6 +98,10 @@ unsigned char process_next_token(Token *token, const char *input, size_t input_l
     return process_number_token(token, input, input_len, idx);
   }
 
+  if (input[*idx] == '\'') {
+    return process_character_token(token, input, input_len, idx);
+  }
+
   return process_symbol_token(token, input, input_len, idx);
 }
 
@@ -106,8 +111,9 @@ unsigned char process_word_token(Token *token, const char *input, size_t input_l
       {.key = "i32", .value = T_I32},       {.key = "i64", .value = T_I64},       {.key = "i8", .value = T_I8},
       {.key = "i16", .value = T_I16},       {.key = "u8", .value = T_U8},         {.key = "u16", .value = T_U16},
       {.key = "u32", .value = T_U32},       {.key = "u64", .value = T_U64},       {.key = "bool", .value = T_BOOL},
-      {.key = "true", .value = T_TRUE},     {.key = "false", .value = T_FALSE},   {.key = "if", .value = T_IF},
-      {.key = "else", .value = T_ELSE},     {.key = "void", .value = T_VOID},     {.key = "struct", .value = T_STRUCT},
+      {.key = "char", .value = T_CHAR},     {.key = "true", .value = T_TRUE},     {.key = "false", .value = T_FALSE},
+      {.key = "if", .value = T_IF},         {.key = "else", .value = T_ELSE},     {.key = "void", .value = T_VOID},
+      {.key = "struct", .value = T_STRUCT},
   };
 
   const size_t tok_start = *idx;
@@ -148,6 +154,31 @@ unsigned char process_number_token(Token *token, const char *input, size_t input
   }
   token->item = token_str;
   token->t_type = T_NUMERIC_LIT;
+
+  return 0;
+}
+
+unsigned char process_character_token(Token *token, const char *input, size_t input_len, size_t *idx) {
+  assert(input[*idx] == '\'');
+  *idx += 1;
+
+  const char char_item = input[*idx];
+  if (input_len <= *idx || !isascii(char_item)) {
+    return 1;
+  }
+  *idx += 1;
+
+  if (input_len <= *idx || input[*idx] != '\'') {
+    return 1;
+  }
+  *idx += 1;
+
+  char *char_output = malloc(sizeof(char) * 2);
+  char_output[0] = char_item;
+  char_output[1] = '\0';
+
+  token->item = char_output;
+  token->t_type = T_CHARACTER_LIT;
 
   return 0;
 }

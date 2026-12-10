@@ -19,7 +19,7 @@ int main(int argc, char **argv) {
   Tokens tokens;
   tokens.elements = NULL;
   Program program;
-  program.functions.elements = NULL;
+  program_init(&program);
   char *file_name = NULL;
   char *obj_file_path = NULL;
   char *exe_file_path = NULL;

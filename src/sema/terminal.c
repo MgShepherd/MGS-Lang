@@ -1,5 +1,6 @@
 #include "sema/terminal.h"
 
+#include "lexer.h"
 #include "parsing/data_type.h"
 #include "parsing/type.h"
 #include "parsing/type_definition.h"
@@ -91,6 +92,17 @@ unsigned char analyse_literal(Literal *lit, const Token *sign, const DataType *e
 
     lit->d_type = expr_type;
     lit->l_union.b = lit->tok->t_type == T_TRUE;
+    return 0;
+  case T_CHARACTER_LIT:
+    if (expr_type->d_kind != D_PRIMITIVE || expr_type->d_union.p_type != P_CHAR) {
+      fprintf(stderr, "Character literal %s used in non-character expression type %s\n", lit->tok->item,
+              d_type_to_string(expr_type));
+      return 1;
+    }
+
+    assert(strlen(lit->tok->item) == 1);
+    lit->d_type = expr_type;
+    lit->l_union.chr = lit->tok->item[0];
     return 0;
   default:
     fprintf(stderr, "Unexpected token type for terminal expression: %s\n", t_type_to_string(lit->tok->t_type));

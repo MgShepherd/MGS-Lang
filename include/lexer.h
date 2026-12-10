@@ -19,10 +19,12 @@
   X(T_U64)                                                                                                             \
   X(T_VOID)                                                                                                            \
   X(T_BOOL)                                                                                                            \
+  X(T_CHAR)                                                                                                            \
   X(T_TRUE)                                                                                                            \
   X(T_FALSE)                                                                                                           \
   X(T_IDENTIFIER)                                                                                                      \
   X(T_NUMERIC_LIT)                                                                                                     \
+  X(T_CHARACTER_LIT)                                                                                                   \
   X(T_ARROW)                                                                                                           \
   X(T_LEFT_PAREN)                                                                                                      \
   X(T_RIGHT_PAREN)                                                                                                     \

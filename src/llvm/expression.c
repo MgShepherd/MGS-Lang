@@ -139,6 +139,9 @@ LLVMValueRef build_literal(const IRState *state, const Literal *literal, const L
   case P_U8:
     lit = LLVMConstInt(p_type, literal->l_union.u8, false);
     break;
+  case P_CHAR:
+    lit = LLVMConstInt(p_type, literal->l_union.chr, false);
+    break;
   case P_I16:
     lit = LLVMConstInt(p_type, literal->l_union.i16, false);
     break;

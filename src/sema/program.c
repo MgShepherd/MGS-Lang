@@ -44,7 +44,7 @@ unsigned char analyse_program(Program *program) {
 
     if (strcmp(program->functions.elements[i].name, "main") == 0) {
       if (!is_integer_type(&program->functions.elements[i].return_type)) {
-        fprintf(stderr, "Return type from main function must be an integer type (i8, i16, i32, i64)\n");
+        fprintf(stderr, "Return type from main function must be an integer type\n");
         free_sema_state(&state);
         return 1;
       }

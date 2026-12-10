@@ -1,6 +1,4 @@
 #include "llvm/utils.h"
-#include "parsing/data_type.h"
-#include "parsing/expression.h"
 #include "parsing/type.h"
 #include "llvm-c/Core.h"
 #include "llvm-c/Types.h"
@@ -74,6 +72,7 @@ LLVMTypeRef get_primitive_type(const IRState *state, PrimitiveType p_type) {
   switch (p_type) {
   case P_I8:
   case P_U8:
+  case P_CHAR:
     return LLVMInt8TypeInContext(state->context);
   case P_U16:
   case P_I16:

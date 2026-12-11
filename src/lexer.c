@@ -1,5 +1,5 @@
-#include "lexer.h"
 #include "dynamic_array.h"
+#include "lexer.h"
 #include "utils.h"
 
 #include <assert.h>
@@ -9,7 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define TOKEN_ARRAY_LEN_FACTOR 0.6
+#define TOKEN_ARRAY_LEN_FACTOR 1
 
 unsigned char get_next_token(Token *tok, const char *input, size_t *i);
 unsigned char process_next_token(Token *token, const char *input, size_t input_len, size_t *idx);
@@ -18,6 +18,8 @@ unsigned char process_character_token(Token *token, const char *input, size_t in
 unsigned char process_number_token(Token *token, const char *input, size_t input_len, size_t *idx);
 unsigned char process_symbol_token(Token *token, const char *input, size_t input_len, size_t *idx);
 void process_comment(const char *input, size_t input_len, size_t *idx);
+
+unsigned char process_string_token(Tokens *tokens, const char *input, size_t input_len, size_t *idx);
 
 #define X(N)                                                                                                           \
   case N:                                                                                                              \
@@ -70,6 +72,15 @@ unsigned char lexer_process_tokens(Tokens *tokens, const char *data) {
       continue;
     }
 
+    // Process strings as an array of character tokens
+    if (data[idx] == '"') {
+      if (process_string_token(tokens, data, data_len, &idx) != 0) {
+        fprintf(stderr, "Failed to process string token starting from: %c\n", data[idx]);
+        return 1;
+      }
+      continue;
+    }
+
     Token tok;
     if (process_next_token(&tok, data, data_len, &idx) != 0) {
       fprintf(stderr, "Failed to process token starting from: %c\n", data[idx]);
@@ -111,9 +122,9 @@ unsigned char process_word_token(Token *token, const char *input, size_t input_l
       {.key = "i32", .value = T_I32},       {.key = "i64", .value = T_I64},       {.key = "i8", .value = T_I8},
       {.key = "i16", .value = T_I16},       {.key = "u8", .value = T_U8},         {.key = "u16", .value = T_U16},
       {.key = "u32", .value = T_U32},       {.key = "u64", .value = T_U64},       {.key = "bool", .value = T_BOOL},
-      {.key = "char", .value = T_CHAR},     {.key = "true", .value = T_TRUE},     {.key = "false", .value = T_FALSE},
-      {.key = "if", .value = T_IF},         {.key = "else", .value = T_ELSE},     {.key = "void", .value = T_VOID},
-      {.key = "struct", .value = T_STRUCT},
+      {.key = "char", .value = T_CHAR},     {.key = "string", .value = T_STRING}, {.key = "true", .value = T_TRUE},
+      {.key = "false", .value = T_FALSE},   {.key = "if", .value = T_IF},         {.key = "else", .value = T_ELSE},
+      {.key = "void", .value = T_VOID},     {.key = "struct", .value = T_STRUCT},
   };
 
   const size_t tok_start = *idx;
@@ -179,6 +190,51 @@ unsigned char process_character_token(Token *token, const char *input, size_t in
 
   token->item = char_output;
   token->t_type = T_CHARACTER_LIT;
+
+  return 0;
+}
+
+unsigned char process_string_token(Tokens *tokens, const char *input, size_t input_len, size_t *idx) {
+  assert(input[*idx] == '"');
+  *idx += 1;
+
+  // Strings get processed as char arrays - so need to add leading and trailing square brackets to parse properly
+  Token left_square_tok = {.t_type = T_LEFT_SQUARE, .item = NULL};
+  dyn_array_insert(tokens, left_square_tok);
+
+  bool first_item = true;
+  while (*idx < input_len && input[*idx] != '"') {
+    if (!first_item) {
+      Token comma_tok = {.t_type = T_COMMA, .item = NULL};
+      dyn_array_insert(tokens, comma_tok);
+    } else {
+      first_item = false;
+    }
+
+    if (!isascii(input[*idx])) {
+      return 1;
+    }
+
+    // TODO: We currently allocate each character individually - could we group allocations here?
+    char *char_item = malloc(sizeof(char) * 2);
+    assert(char_item != NULL);
+    char_item[0] = input[*idx];
+    char_item[1] = '\0';
+
+    Token character_tok = {.t_type = T_CHARACTER_LIT, .item = char_item};
+    dyn_array_insert(tokens, character_tok);
+
+    *idx += 1;
+  }
+
+  if (input[*idx] != '"') {
+    return 1;
+  }
+
+  *idx += 1;
+
+  Token right_square_tok = {.t_type = T_RIGHT_SQUARE, .item = NULL};
+  dyn_array_insert(tokens, right_square_tok);
 
   return 0;
 }

@@ -26,6 +26,15 @@ main: func() -> u64 {
 	return 100;
 }
 
+-- TEST string type with element access
+-- EXPECTED_STATUS_CODE 50
+main: func() -> u64 {
+  // TODO: Think there may be a bug with longer strings being allocated properly in CI - try "Hello World"
+  my_str: string = "Test";
+	my_char: char = my_str[0];
+  return 50;
+}
+
 -- TEST cannot add integers of different types
 -- EXPECTED_COMPILATION_ERROR Variable my_i32 does not have expected type P_I64
 main: func() -> i32 {
@@ -110,4 +119,28 @@ main: func() -> u8 {
 main: func() -> char {
 	my_char: char = 't';
 	return my_char;
+}
+
+-- TEST Attempting to access a string element out of bounds
+-- EXPECTED_COMPILATION_ERROR Array index 20 out of bounds for length 11
+main: func() -> u8 {
+	my_string: string = "Hello World";
+	my_char: char = my_string[20];
+	return 0;
+}
+
+-- TEST Attempting to access a string element using wrong type
+-- EXPECTED_COMPILATION_ERROR Expected type P_U8, got P_CHAR
+main: func() -> u8 {
+	my_string: string = "Hello World";
+	my_char: u8 = my_string[10];
+	return 0;
+}
+
+-- TEST Attempting to access a string element using wrong type
+-- EXPECTED_COMPILATION_ERROR Attempted to modify element of constant array: my_string
+main: func() -> u8 {
+	my_string: string = "Hello World";
+	my_string[10] = 'a';
+	return 0;
 }

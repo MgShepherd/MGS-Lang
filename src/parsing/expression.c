@@ -1,7 +1,6 @@
-#include "parsing/expression.h"
 #include "dynamic_array.h"
 #include "lexer.h"
-#include "parsing/data_type.h"
+#include "parsing/expression.h"
 #include "parsing/type.h"
 #include "parsing/utils.h"
 #include "utils.h"

@@ -39,14 +39,6 @@ const char *o_type_to_string(OperatorType o) {
   }
 }
 
-const char *l_type_to_string(LiteralType l) {
-  switch (l) {
-    LITERAL_TYPES
-  default:
-    return "unknown";
-  }
-}
-
 const char *term_type_to_string(TerminalType t) {
   switch (t) {
     TERMINAL_TYPES

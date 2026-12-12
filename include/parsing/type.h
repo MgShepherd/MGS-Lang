@@ -40,14 +40,9 @@
   X(O_PLUS)                                                                                                            \
   X(O_MINUS)
 
-#define LITERAL_TYPES                                                                                                  \
-  X(L_NONE)                                                                                                            \
-  X(L_NUM)                                                                                                             \
-  X(L_BOOL)
-
 #define TERMINAL_TYPES                                                                                                 \
   X(TERM_NONE)                                                                                                         \
-  X(TERM_LITERAL)                                                                                                      \
+  X(TERM_PRIMITIVE_LITERAL)                                                                                            \
   X(TERM_IDENTIFIER)                                                                                                   \
   X(TERM_STRUCT_LITERAL)                                                                                               \
   X(TERM_STRUCT_ACCESS)                                                                                                \
@@ -81,7 +76,6 @@ typedef enum { STATEMENT_TYPES } StatementType;
 typedef enum { EXPRESSION_TYPES } ExpressionType;
 typedef enum { PRIMITIVE_TYPES } PrimitiveType;
 typedef enum { OPERATOR_TYPES } OperatorType;
-typedef enum { LITERAL_TYPES } LiteralType;
 typedef enum { TERMINAL_TYPES } TerminalType;
 typedef enum { DATATYPE_KINDS } DataTypeKind;
 typedef enum { ASSIGNMENT_TYPES } AssignmentType;
@@ -92,7 +86,6 @@ const char *s_type_to_string(StatementType s);
 const char *e_type_to_string(ExpressionType e);
 const char *p_type_to_string(PrimitiveType p);
 const char *o_type_to_string(OperatorType o);
-const char *l_type_to_string(LiteralType l);
 const char *term_type_to_string(TerminalType t);
 const char *td_kind_to_string(TypeDefinitionKind td);
 
@@ -117,7 +110,7 @@ typedef union {
   uint32_t u32;
   uint64_t u64;
   bool b;
-} LiteralUnion;
+} PrimitiveLiteralUnion;
 
 typedef struct {
   const char *name;
@@ -164,9 +157,9 @@ typedef struct {
 typedef struct {
   const Token *tok;
   // l_union and d_type will be populated as part of semantic analysis
-  LiteralUnion l_union;
+  PrimitiveLiteralUnion l_union;
   const DataType *d_type;
-} Literal;
+} PrimitiveLiteral;
 
 // IdentifierKey is used to allow us to retrieve identifiers from the Identifier array
 typedef struct {
@@ -216,8 +209,7 @@ typedef struct {
 } ArrayLiteral;
 
 typedef struct {
-  // TODO: Doesn't really make sense to call this literal as there are other literals e.g. ArrayLiteral
-  Literal lit;
+  PrimitiveLiteral primitive_literal;
   IdentifierKey ident_key;
   FunctionCall func_call;
   StructLiteral struct_literal;

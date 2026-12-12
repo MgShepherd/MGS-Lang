@@ -3,7 +3,6 @@
 #include "lexer.h"
 #include "parsing/data_type.h"
 #include "parsing/type.h"
-#include "parsing/type_definition.h"
 #include "sema/expression.h"
 #include "sema/utils.h"
 #include "utils.h"
@@ -25,11 +24,11 @@ unsigned char analyse_array_length_access(StructAccess *struct_access, const Dat
                                           const Identifier *ident);
 unsigned char analyse_struct_field_access(SemaState *state, StructAccess *struct_access, const DataType *expr_type,
                                           const Identifier *ident);
-unsigned char convert_signed_int_to_lit(Literal *literal, const char *int_str);
-unsigned char convert_unsigned_int_to_lit(Literal *literal, const char *int_str);
+unsigned char convert_signed_int_to_lit(PrimitiveLiteral *primitive_lit, const char *int_str);
+unsigned char convert_unsigned_int_to_lit(PrimitiveLiteral *primitive_lit, const char *int_str);
 
 unsigned char analyse_func_call(SemaState *state, const FunctionCall *func_call, const DataType *expr_type) {
-  const Function *func = get_function(&state->functions, func_call->name);
+  const Function *func = get_function(&state->program->functions, func_call->name);
   if (func == NULL) {
     fprintf(stderr, "Undefined function: %s\n", func_call->name);
     return 1;
@@ -72,40 +71,41 @@ unsigned char analyse_ident_key(SemaState *state, IdentifierKey *ident_key, cons
   return 0;
 }
 
-unsigned char analyse_literal(Literal *lit, const Token *sign, const DataType *expr_type) {
-  switch (lit->tok->t_type) {
+unsigned char analyse_primitive_literal(PrimitiveLiteral *primitive_lit, const Token *sign, const DataType *expr_type) {
+  switch (primitive_lit->tok->t_type) {
   case T_NUMERIC_LIT:
     if (!is_integer_type(expr_type)) {
-      fprintf(stderr, "Numeric literal %s used in non-numerical expression type: %s\n", lit->tok->item,
+      fprintf(stderr, "Numeric literal %s used in non-numerical expression type: %s\n", primitive_lit->tok->item,
               d_type_to_string(expr_type));
       return 1;
     }
     const bool is_negative = sign != NULL && sign->t_type == T_MINUS;
-    return analyse_numeric_literal(lit, is_negative, expr_type);
+    return analyse_numeric_literal(primitive_lit, is_negative, expr_type);
   case T_TRUE:
   case T_FALSE:
     if (expr_type->d_kind != D_PRIMITIVE || expr_type->d_union.p_type != P_BOOL) {
-      fprintf(stderr, "Boolean literal %s used in non-boolean expression type: %s\n", lit->tok->item,
+      fprintf(stderr, "Boolean literal %s used in non-boolean expression type: %s\n", primitive_lit->tok->item,
               d_type_to_string(expr_type));
       return 1;
     }
 
-    lit->d_type = expr_type;
-    lit->l_union.b = lit->tok->t_type == T_TRUE;
+    primitive_lit->d_type = expr_type;
+    primitive_lit->l_union.b = primitive_lit->tok->t_type == T_TRUE;
     return 0;
   case T_CHARACTER_LIT:
     if (expr_type->d_kind != D_PRIMITIVE || expr_type->d_union.p_type != P_CHAR) {
-      fprintf(stderr, "Character literal %s used in non-character expression type %s\n", lit->tok->item,
+      fprintf(stderr, "Character literal %s used in non-character expression type %s\n", primitive_lit->tok->item,
               d_type_to_string(expr_type));
       return 1;
     }
 
-    assert(strlen(lit->tok->item) == 1);
-    lit->d_type = expr_type;
-    lit->l_union.chr = lit->tok->item[0];
+    assert(strlen(primitive_lit->tok->item) == 1);
+    primitive_lit->d_type = expr_type;
+    primitive_lit->l_union.chr = primitive_lit->tok->item[0];
     return 0;
   default:
-    fprintf(stderr, "Unexpected token type for terminal expression: %s\n", t_type_to_string(lit->tok->t_type));
+    fprintf(stderr, "Unexpected token type for terminal expression: %s\n",
+            t_type_to_string(primitive_lit->tok->t_type));
     return 1;
   }
 
@@ -116,7 +116,7 @@ unsigned char analyse_struct_literal(SemaState *state, StructLiteral *struct_lit
   assert(expr_type->d_kind == D_STRUCT);
   struct_lit->d_type = expr_type;
 
-  const TypeDefinition *object_type = get_type_def(&state->type_defs, expr_type->d_union.s_type.name);
+  const TypeDefinition *object_type = get_type_def(&state->program->type_defs, expr_type->d_union.s_type.name);
   if (object_type == NULL) {
     fprintf(stderr, "Unable to find type definition for provided data type: %s\n", d_type_to_string(expr_type));
     return 1;
@@ -247,31 +247,31 @@ unsigned char analyse_array_access(SemaState *state, ArrayAccess *array_access, 
   return 0;
 }
 
-unsigned char analyse_numeric_literal(Literal *lit, bool is_negative, const DataType *expr_type) {
-  assert(lit->tok->t_type == T_NUMERIC_LIT && lit->tok->item != NULL);
-  lit->d_type = expr_type;
-  assert(lit->d_type->d_kind == D_PRIMITIVE);
+unsigned char analyse_numeric_literal(PrimitiveLiteral *numeric_lit, bool is_negative, const DataType *expr_type) {
+  assert(numeric_lit->tok->t_type == T_NUMERIC_LIT && numeric_lit->tok->item != NULL);
+  numeric_lit->d_type = expr_type;
+  assert(numeric_lit->d_type->d_kind == D_PRIMITIVE);
 
-  char *numeric_str = numeric_tok_to_str(lit->tok, is_negative);
+  char *numeric_str = numeric_tok_to_str(numeric_lit->tok, is_negative);
   if (numeric_str == NULL) {
     return 1;
   }
 
-  const PrimitiveType p_type = lit->d_type->d_union.p_type;
+  const PrimitiveType p_type = numeric_lit->d_type->d_union.p_type;
 
   unsigned char result = 0;
   if (p_type == P_I8 || p_type == P_I16 || p_type == P_I32 || p_type == P_I64) {
-    result = convert_signed_int_to_lit(lit, numeric_str);
+    result = convert_signed_int_to_lit(numeric_lit, numeric_str);
   } else {
-    result = convert_unsigned_int_to_lit(lit, numeric_str);
+    result = convert_unsigned_int_to_lit(numeric_lit, numeric_str);
   }
 
   free(numeric_str);
   return result;
 }
 
-unsigned char convert_signed_int_to_lit(Literal *literal, const char *int_str) {
-  assert(literal->d_type->d_kind == D_PRIMITIVE);
+unsigned char convert_signed_int_to_lit(PrimitiveLiteral *primitive_lit, const char *int_str) {
+  assert(primitive_lit->d_type->d_kind == D_PRIMITIVE);
 
   char *parse_end_ptr;
   const intmax_t parsed_int = strtoimax(int_str, &parse_end_ptr, INT_BASE);
@@ -280,42 +280,42 @@ unsigned char convert_signed_int_to_lit(Literal *literal, const char *int_str) {
     return 1;
   }
 
-  switch (literal->d_type->d_union.p_type) {
+  switch (primitive_lit->d_type->d_union.p_type) {
   case P_I8:
     if (!number_in_range(parsed_int, INT8_MIN, INT8_MAX)) {
       fprintf(stderr, "Value %jd does not fit in i8 integer\n", parsed_int);
       return 1;
     }
-    literal->l_union.i8 = (int8_t)parsed_int;
+    primitive_lit->l_union.i8 = (int8_t)parsed_int;
     return 0;
   case P_I16:
     if (!number_in_range(parsed_int, INT16_MIN, INT16_MAX)) {
       fprintf(stderr, "Value %jd does not fit in i16 integer\n", parsed_int);
       return 1;
     }
-    literal->l_union.i16 = (int16_t)parsed_int;
+    primitive_lit->l_union.i16 = (int16_t)parsed_int;
     return 0;
   case P_I32:
     if (!number_in_range(parsed_int, INT32_MIN, INT32_MAX)) {
       fprintf(stderr, "Value %jd does not fit in i32 integer\n", parsed_int);
       return 1;
     }
-    literal->l_union.i32 = (int32_t)parsed_int;
+    primitive_lit->l_union.i32 = (int32_t)parsed_int;
     return 0;
   case P_I64:
     if (!number_in_range(parsed_int, INT64_MIN, INT64_MAX)) {
       fprintf(stderr, "Value %jd does not fit in i64 integer\n", parsed_int);
       return 1;
     }
-    literal->l_union.i64 = (int64_t)parsed_int;
+    primitive_lit->l_union.i64 = (int64_t)parsed_int;
     return 0;
   default:
     assert(false);
   }
 }
 
-unsigned char convert_unsigned_int_to_lit(Literal *literal, const char *int_str) {
-  assert(literal->d_type->d_kind == D_PRIMITIVE);
+unsigned char convert_unsigned_int_to_lit(PrimitiveLiteral *primitive_lit, const char *int_str) {
+  assert(primitive_lit->d_type->d_kind == D_PRIMITIVE);
 
   if (int_str[0] == '-') {
     fprintf(stderr, "Unable to convert negative value %s to unsigned integer\n", int_str);
@@ -329,34 +329,34 @@ unsigned char convert_unsigned_int_to_lit(Literal *literal, const char *int_str)
     return 1;
   }
 
-  switch (literal->d_type->d_union.p_type) {
+  switch (primitive_lit->d_type->d_union.p_type) {
   case P_U8:
     if (!number_in_range(parsed_int, 0, UINT8_MAX)) {
       fprintf(stderr, "Value %jd does not fit in u8 integer\n", parsed_int);
       return 1;
     }
-    literal->l_union.u8 = (uint8_t)parsed_int;
+    primitive_lit->l_union.u8 = (uint8_t)parsed_int;
     return 0;
   case P_U16:
     if (!number_in_range(parsed_int, 0, UINT16_MAX)) {
       fprintf(stderr, "Value %jd does not fit in u16 integer\n", parsed_int);
       return 1;
     }
-    literal->l_union.u16 = (uint16_t)parsed_int;
+    primitive_lit->l_union.u16 = (uint16_t)parsed_int;
     return 0;
   case P_U32:
     if (!number_in_range(parsed_int, 0, UINT32_MAX)) {
       fprintf(stderr, "Value %jd does not fit in u32 integer\n", parsed_int);
       return 1;
     }
-    literal->l_union.u32 = (uint32_t)parsed_int;
+    primitive_lit->l_union.u32 = (uint32_t)parsed_int;
     return 0;
   case P_U64:
     if (!number_in_range(parsed_int, 0, UINT64_MAX)) {
       fprintf(stderr, "Value %jd does not fit in u64 integer\n", parsed_int);
       return 1;
     }
-    literal->l_union.u64 = (uint64_t)parsed_int;
+    primitive_lit->l_union.u64 = (uint64_t)parsed_int;
     return 0;
   default:
     assert(false);
@@ -407,7 +407,7 @@ unsigned char analyse_struct_field_access(SemaState *state, StructAccess *struct
   assert(struct_access->field_idxs != NULL);
 
   while (current_nested_level < struct_access->num_field_nestings) {
-    const TypeDefinition *type_def = get_type_def(&state->type_defs, current_type->name);
+    const TypeDefinition *type_def = get_type_def(&state->program->type_defs, current_type->name);
     if (current_nested_level == 0) {
       struct_access->type_def = type_def;
     }

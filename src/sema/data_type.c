@@ -1,5 +1,5 @@
-#include "sema/data_type.h"
 #include "parsing/type.h"
+#include "sema/data_type.h"
 #include "sema/utils.h"
 #include <assert.h>
 #include <stdio.h>
@@ -15,7 +15,7 @@ unsigned char analyse_data_type(SemaState *state, DataType *d_type, const Expres
     }
   } else if (d_type->d_kind == D_STRUCT) {
     const StructType *struct_type = &d_type->d_union.s_type;
-    const TypeDefinition *object_type = get_type_def(&state->type_defs, struct_type->name);
+    const TypeDefinition *object_type = get_type_def(&state->program->type_defs, struct_type->name);
     if (object_type == NULL) {
       fprintf(stderr, "Undefined type: %s\n", struct_type->name);
       return 1;

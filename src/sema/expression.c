@@ -1,5 +1,5 @@
-#include "sema/expression.h"
 #include "parsing/data_type.h"
+#include "sema/expression.h"
 #include "sema/terminal.h"
 #include "sema/utils.h"
 #include <assert.h>
@@ -33,8 +33,8 @@ unsigned char analyse_term_expression(SemaState *state, TerminalExpr *term, cons
   switch (term->item.t_type) {
   case TERM_IDENTIFIER:
     return analyse_ident_key(state, &term->item.t_union.ident_key, expr_type);
-  case TERM_LITERAL:
-    return analyse_literal(&term->item.t_union.lit, term->sign, expr_type);
+  case TERM_PRIMITIVE_LITERAL:
+    return analyse_primitive_literal(&term->item.t_union.primitive_literal, term->sign, expr_type);
   case TERM_FUNC_CALL:
     return analyse_func_call(state, &term->item.t_union.func_call, expr_type);
   case TERM_STRUCT_LITERAL:

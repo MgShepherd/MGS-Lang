@@ -20,6 +20,7 @@
   X(T_VOID)                                                                                                            \
   X(T_BOOL)                                                                                                            \
   X(T_CHAR)                                                                                                            \
+  X(T_STRING)                                                                                                          \
   X(T_TRUE)                                                                                                            \
   X(T_FALSE)                                                                                                           \
   X(T_IDENTIFIER)                                                                                                      \

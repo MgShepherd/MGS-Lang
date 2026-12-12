@@ -1,5 +1,5 @@
-#include "parsing/data_type.h"
 #include "lexer.h"
+#include "parsing/data_type.h"
 #include "parsing/type.h"
 #include "parsing/utils.h"
 
@@ -10,6 +10,7 @@
 unsigned char parse_primitive(PrimitiveType *primitive_type, ParseState *state);
 unsigned char parse_struct(StructType *struct_type, ParseState *state);
 unsigned char parse_array(ArrayType *array_type, ParseState *state);
+unsigned char parse_string(ArrayType *array_type, ParseState *state);
 
 unsigned char parse_data_type(DataType *data_type, ParseState *state) {
   data_type->d_kind = D_NONE;
@@ -34,6 +35,12 @@ unsigned char parse_data_type(DataType *data_type, ParseState *state) {
   } else if (next == T_LEFT_SQUARE) {
     data_type->d_kind = D_ARRAY;
     if (parse_array(&data_type->d_union.a_type, state) != 0) {
+      return 1;
+    }
+  } else if (next == T_STRING) {
+    // Strings are just a thin wrapper around a const char array, so have array type
+    data_type->d_kind = D_ARRAY;
+    if (parse_string(&data_type->d_union.a_type, state) != 0) {
       return 1;
     }
   } else {
@@ -134,6 +141,19 @@ unsigned char parse_array(ArrayType *array_type, ParseState *state) {
     fprintf(stderr, "Failed to parse element type for array\n");
     return 1;
   }
+
+  return 0;
+}
+
+unsigned char parse_string(ArrayType *array_type, ParseState *state) {
+  assert(expect_next(T_STRING, state) != NULL);
+
+  array_type->element_type = malloc(sizeof(DataType));
+  assert(array_type->element_type != NULL);
+
+  array_type->element_type->d_kind = D_PRIMITIVE;
+  array_type->element_type->d_union.p_type = P_CHAR;
+  array_type->element_type->variable = false;
 
   return 0;
 }

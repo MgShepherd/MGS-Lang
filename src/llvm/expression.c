@@ -248,27 +248,29 @@ LLVMValueRef build_array_literal(IRState *state, const ArrayLiteral *array_lit, 
 
   const LLVMTypeRef array_struct_type = get_type(state, array_lit->d_type);
   const LLVMTypeRef array_element_type = get_type(state, array_lit->d_type->d_union.a_type.element_type);
-  const LLVMValueRef num_elements = LLVMConstInt(LLVMInt64TypeInContext(state->context), array_lit->items.count, false);
+  const LLVMTypeRef array_elements_type = LLVMArrayType2(array_element_type, array_lit->items.count);
+  const LLVMValueRef num_elements = LLVMConstInt(LLVMInt32TypeInContext(state->context), array_lit->items.count, false);
 
   const TypeDefinitionRef *type_def = load_type_definition(&state->type_refs, ARRAY_TYPE_DEFINITION_NAME);
   assert(type_def->num_fields == NUM_ARRAY_TYPE_DEF_FIELDS);
 
   LLVMValueRef ptr = LLVMBuildAlloca(state->builder, array_struct_type, "alloc_array_struct");
 
-  LLVMValueRef array_len_field = LLVMBuildStructGEP2(state->builder, array_struct_type, ptr, 0, "array_len_field");
+  LLVMValueRef array_len_field =
+      LLVMBuildStructGEP2(state->builder, array_struct_type, ptr, ARRAY_LENGTH_FIELD_IDX, "array_len_field");
   LLVMBuildStore(state->builder, num_elements, array_len_field);
 
-  LLVMValueRef array_ptr_field = LLVMBuildStructGEP2(state->builder, array_struct_type, ptr, 1, "array_ptr_field");
-  LLVMValueRef array_data = LLVMBuildArrayAlloca(state->builder, array_element_type, num_elements, "array_elements");
-
-  LLVMTypeRef index_type = LLVMInt32TypeInContext(state->context);
+  LLVMValueRef array_ptr_field =
+      LLVMBuildStructGEP2(state->builder, array_struct_type, ptr, ARRAY_ELEMENTS_FIELD_IDX, "array_ptr_field");
+  LLVMValueRef array_data = LLVMBuildAlloca(state->builder, array_elements_type, "array_elements");
 
   // TODO: Seems like there may be a more IR code efficient way todo this - investigate
   for (size_t i = 0; i < array_lit->items.count; i++) {
     Expression *current = &array_lit->items.elements[i];
 
-    LLVMValueRef index = LLVMConstInt(index_type, i, false);
-    LLVMValueRef item_ptr = LLVMBuildInBoundsGEP2(state->builder, index_type, array_data, &index, 1, "set_element");
+    LLVMValueRef index = LLVMConstInt(LLVMInt32TypeInContext(state->context), i, false);
+    LLVMValueRef item_ptr =
+        LLVMBuildInBoundsGEP2(state->builder, array_element_type, array_data, &index, 1, "set_element");
     LLVMValueRef item_value = build_expression(state, current, array_element_type, false);
     LLVMBuildStore(state->builder, item_value, item_ptr);
   }

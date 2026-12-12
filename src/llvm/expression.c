@@ -1,13 +1,14 @@
-#include "llvm/expression.h"
 #include "parsing/expression.h"
 #include "parsing/type.h"
 #include "llvm-c/Core.h"
 #include "llvm-c/Types.h"
+#include "llvm/expression.h"
 #include "llvm/gep.h"
 #include "llvm/type_definition.h"
 #include "llvm/utils.h"
 #include <assert.h>
 #include <stdio.h>
+#include <string.h>
 
 LLVMValueRef build_terminal_expr(IRState *state, const TerminalExpr *term, const LLVMTypeRef d_type, bool store);
 LLVMValueRef build_compound_expr(IRState *state, const CompoundExpr *comp, const LLVMTypeRef d_type, bool store);
@@ -193,12 +194,26 @@ LLVMValueRef build_identifier(const IRState *state, const IdentifierKey *ident_k
 }
 
 LLVMValueRef build_func_call(IRState *state, const FunctionCall *func_call, const LLVMTypeRef d_type, bool store) {
+  printf("Building function call\n");
   const Function *func = load_function(state, func_call->name);
   assert(func != NULL);
 
   LLVMValueRef params[func->parameters.count];
   for (size_t i = 0; i < func->parameters.count; i++) {
+
     params[i] = build_expression(state, &func_call->parameters.elements[i], func->param_types[i], false);
+
+    // TODO: Remove this specific workaround for the write function call to convert from array to pointer when we have
+    // better standard library support
+    if (strcmp(func->name, "write") == 0 && i == 1) {
+      printf("Handling write function\n");
+      const LLVMTypeRef index_type = LLVMInt32TypeInContext(state->context);
+      LLVMValueRef array_indices[] = {LLVMConstInt(index_type, ARRAY_ELEMENTS_FIELD_IDX, false)};
+      LLVMValueRef elements_ptr = LLVMBuildGEP2(state->builder, index_type, params[i], array_indices, 1, "str_ptr_get");
+      params[i] =
+          LLVMBuildLoad2(state->builder, LLVMPointerTypeInContext(state->context, 0), elements_ptr, "get_elements");
+      printf("Handled write function\n");
+    }
   }
 
   const char *name = func_call->name;

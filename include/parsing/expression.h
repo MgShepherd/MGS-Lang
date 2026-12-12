@@ -1,7 +1,6 @@
 #ifndef _PARSING_EXPRESSION_H_
 #define _PARSING_EXPRESSION_H_
 
-#include "lexer.h"
 #include "parsing/type.h"
 #include <stdint.h>
 

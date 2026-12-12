@@ -21,8 +21,6 @@ unsigned char analyse_program(Program *program) {
 
   SemaState state = {
       .program = program,
-      .functions = program->functions,
-      .type_defs = program->type_defs,
       .scopes = scopes,
   };
 

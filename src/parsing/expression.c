@@ -14,7 +14,7 @@
 #define ARRAY_LEN_ESTIMATE 5
 
 unsigned char parse_terminal_expr(TerminalExpr *term, ParseState *state);
-unsigned char parse_literal(Literal *lit, ParseState *state);
+unsigned char parse_primitive_literal(PrimitiveLiteral *primitive_lit, ParseState *state);
 unsigned char parse_func_call(FunctionCall *func_call, ParseState *state);
 unsigned char parse_expression_list(Expressions *expressions, ParseState *state, const TokenType list_end_type);
 unsigned char parse_field_assignments(FieldAssignments *field_assignments, ParseState *state);
@@ -39,11 +39,11 @@ char *get_terminal_name(const Terminal *term) {
     const size_t result = snprintf(buffer, name_len, "%s%s", CALL_PREFIX, func_call->name);
     assert(result > 0);
     break;
-  case TERM_LITERAL:
-    const Literal *lit = &term->t_union.lit;
+  case TERM_PRIMITIVE_LITERAL:
+    const PrimitiveLiteral *primitive_lit = &term->t_union.primitive_literal;
     // plus 1 to account for null terminator
-    buffer = malloc(sizeof(char) * strlen(lit->tok->item) + 1);
-    strcpy(buffer, lit->tok->item);
+    buffer = malloc(sizeof(char) * strlen(primitive_lit->tok->item) + 1);
+    strcpy(buffer, primitive_lit->tok->item);
     break;
   case TERM_STRUCT_ACCESS:
     const StructAccess *access = &term->t_union.struct_access;
@@ -219,11 +219,10 @@ unsigned char parse_terminal_expr(TerminalExpr *term, ParseState *state) {
     return 0;
   }
 
-  // TODO: Doesn't make sense as parse_literal, we are already parsing a lot of literals separately
-  if (parse_literal(&term->item.t_union.lit, state) != 0) {
+  if (parse_primitive_literal(&term->item.t_union.primitive_literal, state) != 0) {
     return 1;
   }
-  term->item.t_type = TERM_LITERAL;
+  term->item.t_type = TERM_PRIMITIVE_LITERAL;
   return 0;
 }
 
@@ -286,7 +285,7 @@ unsigned char parse_field_assignments(FieldAssignments *field_assignments, Parse
   return 0;
 }
 
-unsigned char parse_literal(Literal *lit, ParseState *state) {
+unsigned char parse_primitive_literal(PrimitiveLiteral *primitive_lit, ParseState *state) {
   const Token *next = &state->tokens->elements[(state->idx)++];
 
   static const TokenType LITERAL_TOKEN_TYPES[] = {T_NUMERIC_LIT, T_TRUE, T_FALSE, T_CHARACTER_LIT};
@@ -294,7 +293,7 @@ unsigned char parse_literal(Literal *lit, ParseState *state) {
 
   for (size_t i = 0; i < LITERAL_TOKEN_LEN; i++) {
     if (next->t_type == LITERAL_TOKEN_TYPES[i]) {
-      lit->tok = next;
+      primitive_lit->tok = next;
       return 0;
     }
   }

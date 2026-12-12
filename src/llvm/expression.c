@@ -1,8 +1,8 @@
-#include "llvm/expression.h"
 #include "parsing/expression.h"
 #include "parsing/type.h"
 #include "llvm-c/Core.h"
 #include "llvm-c/Types.h"
+#include "llvm/expression.h"
 #include "llvm/gep.h"
 #include "llvm/type_definition.h"
 #include "llvm/utils.h"
@@ -15,7 +15,8 @@ LLVMValueRef build_func_call(IRState *state, const FunctionCall *func_call, cons
 
 LLVMValueRef build_identifier(const IRState *state, const IdentifierKey *ident_key, const LLVMTypeRef d_type,
                               bool store);
-LLVMValueRef build_literal(const IRState *state, const Literal *literal, const LLVMTypeRef d_type, bool store);
+LLVMValueRef build_primitive_literal(const IRState *state, const PrimitiveLiteral *primitive_lit,
+                                     const LLVMTypeRef d_type, bool store);
 LLVMValueRef build_struct_literal(IRState *state, const StructLiteral *struct_lit, bool store);
 LLVMValueRef build_struct_access(IRState *state, const StructAccess *struct_access, bool store);
 LLVMValueRef build_array_literal(IRState *state, const ArrayLiteral *array_lit, bool store);
@@ -38,8 +39,8 @@ LLVMValueRef build_terminal_expr(IRState *state, const TerminalExpr *term, const
   case TERM_IDENTIFIER:
     result = build_identifier(state, &term->item.t_union.ident_key, d_type, store);
     break;
-  case TERM_LITERAL:
-    result = build_literal(state, &term->item.t_union.lit, d_type, store);
+  case TERM_PRIMITIVE_LITERAL:
+    result = build_primitive_literal(state, &term->item.t_union.primitive_literal, d_type, store);
     break;
   case TERM_FUNC_CALL:
     result = build_func_call(state, &term->item.t_union.func_call, d_type, store);
@@ -126,42 +127,41 @@ LLVMValueRef build_compound_expr(IRState *state, const CompoundExpr *comp, const
   return ptr;
 }
 
-LLVMValueRef build_literal(const IRState *state, const Literal *literal, const LLVMTypeRef p_type, bool store) {
-  assert(literal->d_type->d_kind != D_NONE);
-
-  assert(literal->d_type->d_kind == D_PRIMITIVE);
+LLVMValueRef build_primitive_literal(const IRState *state, const PrimitiveLiteral *primitive_lit,
+                                     const LLVMTypeRef p_type, bool store) {
+  assert(primitive_lit->d_type->d_kind == D_PRIMITIVE);
 
   LLVMValueRef lit;
-  switch (literal->d_type->d_union.p_type) {
+  switch (primitive_lit->d_type->d_union.p_type) {
   case P_I8:
-    lit = LLVMConstInt(p_type, literal->l_union.i8, false);
+    lit = LLVMConstInt(p_type, primitive_lit->l_union.i8, false);
     break;
   case P_U8:
-    lit = LLVMConstInt(p_type, literal->l_union.u8, false);
+    lit = LLVMConstInt(p_type, primitive_lit->l_union.u8, false);
     break;
   case P_CHAR:
-    lit = LLVMConstInt(p_type, literal->l_union.chr, false);
+    lit = LLVMConstInt(p_type, primitive_lit->l_union.chr, false);
     break;
   case P_I16:
-    lit = LLVMConstInt(p_type, literal->l_union.i16, false);
+    lit = LLVMConstInt(p_type, primitive_lit->l_union.i16, false);
     break;
   case P_U16:
-    lit = LLVMConstInt(p_type, literal->l_union.u16, false);
+    lit = LLVMConstInt(p_type, primitive_lit->l_union.u16, false);
     break;
   case P_I32:
-    lit = LLVMConstInt(p_type, literal->l_union.i32, false);
+    lit = LLVMConstInt(p_type, primitive_lit->l_union.i32, false);
     break;
   case P_U32:
-    lit = LLVMConstInt(p_type, literal->l_union.u32, false);
+    lit = LLVMConstInt(p_type, primitive_lit->l_union.u32, false);
     break;
   case P_I64:
-    lit = LLVMConstInt(p_type, literal->l_union.i64, false);
+    lit = LLVMConstInt(p_type, primitive_lit->l_union.i64, false);
     break;
   case P_U64:
-    lit = LLVMConstInt(p_type, literal->l_union.u64, false);
+    lit = LLVMConstInt(p_type, primitive_lit->l_union.u64, false);
     break;
   case P_BOOL:
-    lit = LLVMConstInt(p_type, literal->l_union.b, false);
+    lit = LLVMConstInt(p_type, primitive_lit->l_union.b, false);
     break;
   default:
     assert(false);

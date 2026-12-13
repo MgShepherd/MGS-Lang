@@ -28,9 +28,8 @@ main: func() -> u64 {
 
 -- TEST string type with element access
 -- EXPECTED_STATUS_CODE 50
-main: func() -> u64 {
-  // TODO: Think there may be a bug with longer strings being allocated properly in CI - try "Hello World"
-  my_str: string = "Test";
+main: func() -> i64 {
+  my_str: string = "Hellowo";
 	my_char: char = my_str[0];
   return 50;
 }

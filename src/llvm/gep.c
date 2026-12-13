@@ -1,5 +1,5 @@
-#include "llvm/gep.h"
 #include "parsing/type.h"
+#include "llvm/gep.h"
 
 #include "llvm/type_definition.h"
 #include "llvm/utils.h"
@@ -48,7 +48,8 @@ LLVMValueRef get_array_element_ptr(IRState *state, const IdentifierKey *ident_ke
     build_array_length_check(state, ident_key, type_def, array_indices[0]);
   }
 
-  return LLVMBuildGEP2(state->builder, index_type, array_data, array_indices, num_indices, "access_array");
+  const LLVMTypeRef array_element_type = get_type(state, ident->d_type.d_union.a_type.element_type);
+  return LLVMBuildGEP2(state->builder, array_element_type, array_data, array_indices, num_indices, "access_array");
 }
 
 // TODO: Update this to support multi-dimensional arrays

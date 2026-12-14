@@ -345,25 +345,23 @@ LLVMValueRef build_struct_access(IRState *state, const StructAccess *struct_acce
 
 void build_comptime_array_literal(IRState *state, const ArrayLiteral *array_lit, LLVMTypeRef array_type,
                                   LLVMTypeRef element_type, LLVMValueRef out_ptr) {
-  printf("Building comptime array");
   LLVMValueRef values[array_lit->items.count];
   for (size_t i = 0; i < array_lit->items.count; i++) {
     values[i] = build_expression(state, &array_lit->items.elements[i], element_type, false);
   }
-  LLVMValueRef const_array = LLVMConstArray2(element_type, values, array_lit->items.count);
-  LLVMValueRef const_ptr = LLVMBuildAlloca(state->builder, array_type, "access_ptr");
-  LLVMBuildStore(state->builder, const_array, const_ptr);
-
+  LLVMValueRef global = LLVMAddGlobal(state->module, array_type, "global_array");
+  LLVMValueRef array_data = LLVMConstArray2(element_type, values, array_lit->items.count);
+  LLVMSetGlobalConstant(global, true);
+  LLVMSetInitializer(global, array_data);
   const int type_size = get_type_num_bytes(array_lit->d_type->d_union.a_type.element_type);
   LLVMValueRef mem_size =
       LLVMConstInt(LLVMInt32TypeInContext(state->context), type_size * array_lit->items.count, false);
 
-  LLVMBuildMemCpy(state->builder, out_ptr, 0, const_ptr, 0, mem_size);
+  LLVMBuildMemCpy(state->builder, out_ptr, 0, global, 0, mem_size);
 }
 
 void build_non_comptime_array_literal(IRState *state, const ArrayLiteral *array_lit, LLVMTypeRef element_type,
                                       LLVMValueRef out_ptr) {
-  printf("Building non comptime array");
   for (size_t i = 0; i < array_lit->items.count; i++) {
     Expression *current = &array_lit->items.elements[i];
 

@@ -242,6 +242,8 @@ typedef union {
 struct Expression {
   ExpressionUnion e_union;
   ExpressionType e_type;
+  // is_comptime will be populated as part of semantic analysis
+  bool is_comptime;
 };
 
 struct FieldAssignment {

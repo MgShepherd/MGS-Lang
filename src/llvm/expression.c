@@ -9,8 +9,15 @@
 #include <assert.h>
 #include <stdio.h>
 
-LLVMValueRef build_terminal_expr(IRState *state, const TerminalExpr *term, const LLVMTypeRef d_type, bool store);
-LLVMValueRef build_compound_expr(IRState *state, const CompoundExpr *comp, const LLVMTypeRef d_type, bool store);
+#define EIGHT_BITS_IN_BYTES 1
+#define SIXTEEN_BITS_IN_BYTES 2
+#define THIRTY_TWO_BITS_IN_BYTES 4
+#define SIXTY_FOUR_BITS_IN_BYTES 8
+
+LLVMValueRef build_terminal_expr(IRState *state, const TerminalExpr *term, const LLVMTypeRef d_type, bool store,
+                                 bool is_comptime);
+LLVMValueRef build_compound_expr(IRState *state, const CompoundExpr *comp, const LLVMTypeRef d_type, bool store,
+                                 bool is_comptime);
 LLVMValueRef build_func_call(IRState *state, const FunctionCall *func_call, const LLVMTypeRef d_type, bool store);
 
 LLVMValueRef build_identifier(const IRState *state, const IdentifierKey *ident_key, const LLVMTypeRef d_type,
@@ -19,21 +26,28 @@ LLVMValueRef build_primitive_literal(const IRState *state, const PrimitiveLitera
                                      const LLVMTypeRef d_type, bool store);
 LLVMValueRef build_struct_literal(IRState *state, const StructLiteral *struct_lit, bool store);
 LLVMValueRef build_struct_access(IRState *state, const StructAccess *struct_access, bool store);
-LLVMValueRef build_array_literal(IRState *state, const ArrayLiteral *array_lit, bool store);
+LLVMValueRef build_array_literal(IRState *state, const ArrayLiteral *array_lit, bool store, bool is_comptime);
 LLVMValueRef build_array_access(IRState *state, const ArrayAccess *array_access, bool store);
+
+void build_comptime_array_literal(IRState *state, const ArrayLiteral *array_lit, LLVMTypeRef array_type,
+                                  LLVMTypeRef element_type, LLVMValueRef out_ptr);
+void build_non_comptime_array_literal(IRState *state, const ArrayLiteral *array_lit, LLVMTypeRef element_type,
+                                      LLVMValueRef out_ptr);
+int get_type_num_bytes(const DataType *d_type);
 
 LLVMValueRef build_expression(IRState *state, const Expression *expr, const LLVMTypeRef d_type, bool store) {
   switch (expr->e_type) {
   case E_TERMINAL:
-    return build_terminal_expr(state, &expr->e_union.term, d_type, store);
+    return build_terminal_expr(state, &expr->e_union.term, d_type, store, expr->is_comptime);
   case E_COMPOUND:
-    return build_compound_expr(state, &expr->e_union.comp, d_type, store);
+    return build_compound_expr(state, &expr->e_union.comp, d_type, store, expr->is_comptime);
   default:
     assert(false);
   }
 }
 
-LLVMValueRef build_terminal_expr(IRState *state, const TerminalExpr *term, const LLVMTypeRef d_type, bool store) {
+LLVMValueRef build_terminal_expr(IRState *state, const TerminalExpr *term, const LLVMTypeRef d_type, bool store,
+                                 bool is_comptime) {
   LLVMValueRef result = NULL;
   switch (term->item.t_type) {
   case TERM_IDENTIFIER:
@@ -49,8 +63,9 @@ LLVMValueRef build_terminal_expr(IRState *state, const TerminalExpr *term, const
     result = build_struct_literal(state, &term->item.t_union.struct_literal, store);
     break;
   case TERM_ARRAY_LITERAL:
-    result = build_array_literal(state, &term->item.t_union.array_literal, store);
+    result = build_array_literal(state, &term->item.t_union.array_literal, store, is_comptime);
     break;
+
   case TERM_ARRAY_ACCESS:
     result = build_array_access(state, &term->item.t_union.array_access, store);
     break;
@@ -76,7 +91,8 @@ LLVMValueRef build_terminal_expr(IRState *state, const TerminalExpr *term, const
   return result;
 }
 
-LLVMValueRef build_compound_expr(IRState *state, const CompoundExpr *comp, const LLVMTypeRef d_type, bool store) {
+LLVMValueRef build_compound_expr(IRState *state, const CompoundExpr *comp, const LLVMTypeRef d_type, bool store,
+                                 bool is_comptime) {
   assert(comp != NULL && comp->op != O_NONE);
 
   LLVMTypeRef term_type = d_type;
@@ -85,13 +101,13 @@ LLVMValueRef build_compound_expr(IRState *state, const CompoundExpr *comp, const
     term_type = LLVMInt32TypeInContext(state->context);
   }
 
-  LLVMValueRef lhs = build_terminal_expr(state, &comp->lhs, term_type, false);
+  LLVMValueRef lhs = build_terminal_expr(state, &comp->lhs, term_type, false, is_comptime);
 
   LLVMValueRef rhs;
   if (comp->rhs->e_type == E_TERMINAL) {
-    rhs = build_terminal_expr(state, &comp->rhs->e_union.term, term_type, false);
+    rhs = build_terminal_expr(state, &comp->rhs->e_union.term, term_type, false, is_comptime);
   } else {
-    rhs = build_compound_expr(state, &comp->rhs->e_union.comp, term_type, false);
+    rhs = build_compound_expr(state, &comp->rhs->e_union.comp, term_type, false, is_comptime);
   }
 
   LLVMValueRef result;
@@ -243,7 +259,7 @@ LLVMValueRef build_struct_literal(IRState *state, const StructLiteral *struct_li
   return LLVMBuildLoad2(state->builder, struct_type, ptr, "load_struct");
 }
 
-LLVMValueRef build_array_literal(IRState *state, const ArrayLiteral *array_lit, bool store) {
+LLVMValueRef build_array_literal(IRState *state, const ArrayLiteral *array_lit, bool store, bool is_comptime) {
   assert(array_lit->d_type->d_kind == D_ARRAY);
 
   const LLVMTypeRef array_struct_type = get_type(state, array_lit->d_type);
@@ -264,15 +280,10 @@ LLVMValueRef build_array_literal(IRState *state, const ArrayLiteral *array_lit, 
       LLVMBuildStructGEP2(state->builder, array_struct_type, ptr, ARRAY_ELEMENTS_FIELD_IDX, "array_ptr_field");
   LLVMValueRef array_data = LLVMBuildAlloca(state->builder, array_elements_type, "array_elements");
 
-  // TODO: Seems like there may be a more IR code efficient way todo this - investigate
-  for (size_t i = 0; i < array_lit->items.count; i++) {
-    Expression *current = &array_lit->items.elements[i];
-
-    LLVMValueRef index = LLVMConstInt(LLVMInt32TypeInContext(state->context), i, false);
-    LLVMValueRef item_ptr =
-        LLVMBuildInBoundsGEP2(state->builder, array_element_type, array_data, &index, 1, "set_element");
-    LLVMValueRef item_value = build_expression(state, current, array_element_type, false);
-    LLVMBuildStore(state->builder, item_value, item_ptr);
+  if (is_comptime) {
+    build_comptime_array_literal(state, array_lit, array_elements_type, array_element_type, array_data);
+  } else {
+    build_non_comptime_array_literal(state, array_lit, array_element_type, array_data);
   }
 
   LLVMBuildStore(state->builder, array_data, array_ptr_field);
@@ -330,4 +341,62 @@ LLVMValueRef build_struct_access(IRState *state, const StructAccess *struct_acce
   LLVMValueRef ptr = LLVMBuildAlloca(state->builder, field_type, "access_ptr");
   LLVMBuildStore(state->builder, element_val, ptr);
   return ptr;
+}
+
+void build_comptime_array_literal(IRState *state, const ArrayLiteral *array_lit, LLVMTypeRef array_type,
+                                  LLVMTypeRef element_type, LLVMValueRef out_ptr) {
+  printf("Building comptime array");
+  LLVMValueRef values[array_lit->items.count];
+  for (size_t i = 0; i < array_lit->items.count; i++) {
+    values[i] = build_expression(state, &array_lit->items.elements[i], element_type, false);
+  }
+  LLVMValueRef const_array = LLVMConstArray2(element_type, values, array_lit->items.count);
+  LLVMValueRef const_ptr = LLVMBuildAlloca(state->builder, array_type, "access_ptr");
+  LLVMBuildStore(state->builder, const_array, const_ptr);
+
+  const int type_size = get_type_num_bytes(array_lit->d_type->d_union.a_type.element_type);
+  LLVMValueRef mem_size =
+      LLVMConstInt(LLVMInt32TypeInContext(state->context), type_size * array_lit->items.count, false);
+
+  LLVMBuildMemCpy(state->builder, out_ptr, 0, const_ptr, 0, mem_size);
+}
+
+void build_non_comptime_array_literal(IRState *state, const ArrayLiteral *array_lit, LLVMTypeRef element_type,
+                                      LLVMValueRef out_ptr) {
+  printf("Building non comptime array");
+  for (size_t i = 0; i < array_lit->items.count; i++) {
+    Expression *current = &array_lit->items.elements[i];
+
+    LLVMValueRef index = LLVMConstInt(LLVMInt32TypeInContext(state->context), i, false);
+    LLVMValueRef item_ptr = LLVMBuildInBoundsGEP2(state->builder, element_type, out_ptr, &index, 1, "set_element");
+    LLVMValueRef item_value = build_expression(state, current, element_type, false);
+    LLVMBuildStore(state->builder, item_value, item_ptr);
+  }
+}
+
+// TODO: Rather than computing this as part of LLVM, the size should probably be part of the type itself
+// There is also probably a much better way of writing this logic, but this works for now
+int get_type_num_bytes(const DataType *d_type) {
+  // TODO: We need to update this to be able to support nested array types
+  assert(d_type->d_kind == D_PRIMITIVE);
+
+  switch (d_type->d_union.p_type) {
+    // TODO: Check for the bool case, I'm not sure if this logic is correct
+  case P_BOOL:
+  case P_I8:
+  case P_U8:
+  case P_CHAR:
+    return EIGHT_BITS_IN_BYTES;
+  case P_I16:
+  case P_U16:
+    return SIXTEEN_BITS_IN_BYTES;
+  case P_I32:
+  case P_U32:
+    return THIRTY_TWO_BITS_IN_BYTES;
+  case P_I64:
+  case P_U64:
+    return SIXTY_FOUR_BITS_IN_BYTES;
+  default:
+    assert(false);
+  }
 }

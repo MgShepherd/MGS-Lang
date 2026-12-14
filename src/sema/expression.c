@@ -1,4 +1,5 @@
 #include "parsing/data_type.h"
+#include "parsing/type.h"
 #include "sema/expression.h"
 #include "sema/terminal.h"
 #include "sema/utils.h"
@@ -8,19 +9,27 @@
 unsigned char analyse_term_expression(SemaState *state, TerminalExpr *term, const DataType *expr_type);
 unsigned char analyse_comp_expression(SemaState *state, CompoundExpr *comp, const DataType *expr_type);
 unsigned char analyse_operator_type(OperatorType op, const DataType *expr_type);
+bool is_comptime(const Expression *expr);
 
 static const DataType I32_TYPE = {.d_kind = D_PRIMITIVE, .d_union = {.p_type = P_I32}};
 
 unsigned char analyse_expression(SemaState *state, Expression *expr, const DataType *expr_type) {
   assert(expr->e_type != E_NONE);
+
+  unsigned char result = 0;
   switch (expr->e_type) {
   case E_TERMINAL:
-    return analyse_term_expression(state, &expr->e_union.term, expr_type);
+    result = analyse_term_expression(state, &expr->e_union.term, expr_type);
+    break;
   case E_COMPOUND:
-    return analyse_comp_expression(state, &expr->e_union.comp, expr_type);
+    result = analyse_comp_expression(state, &expr->e_union.comp, expr_type);
+    break;
   default:
     assert(false);
   }
+  expr->is_comptime = is_comptime(expr);
+
+  return result;
 }
 
 unsigned char analyse_term_expression(SemaState *state, TerminalExpr *term, const DataType *expr_type) {
@@ -104,4 +113,39 @@ unsigned char analyse_operator_type(OperatorType op, const DataType *expr_type) 
   fprintf(stderr, "Invalid operator type %s for expression type %s\n", o_type_to_string(op),
           d_type_to_string(expr_type));
   return 1;
+}
+
+bool is_comptime(const Expression *expr) {
+  if (expr->e_type != E_TERMINAL) {
+    return false;
+  }
+
+  const TerminalExpr *term = &expr->e_union.term;
+  switch (term->item.t_type) {
+  case TERM_PRIMITIVE_LITERAL:
+    return true;
+  case TERM_FUNC_CALL:
+  case TERM_IDENTIFIER:
+  case TERM_ARRAY_ACCESS:
+  case TERM_STRUCT_ACCESS:
+    return false;
+  case TERM_STRUCT_LITERAL:
+    const StructLiteral *struct_lit = &term->item.t_union.struct_literal;
+    for (size_t i = 0; i < struct_lit->field_assignments.count; i++) {
+      if (!is_comptime(&struct_lit->field_assignments.elements[i].expression)) {
+        return false;
+      }
+    }
+    return true;
+  case TERM_ARRAY_LITERAL:
+    const ArrayLiteral *array_lit = &term->item.t_union.array_literal;
+    for (size_t i = 0; i < array_lit->items.count; i++) {
+      if (!is_comptime(&array_lit->items.elements[i])) {
+        return false;
+      }
+      return true;
+    }
+  default:
+    assert(false);
+  }
 }

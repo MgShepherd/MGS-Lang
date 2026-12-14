@@ -111,6 +111,8 @@ unsigned char parse_expression(Expression *expression, ParseState *state) {
 
   expression->e_type = E_COMPOUND;
   expression->e_union.comp = comp;
+  // Defaulted to false, accurately filled in as part of sema
+  expression->is_comptime = false;
   return 0;
 }
 

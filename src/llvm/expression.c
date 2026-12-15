@@ -13,6 +13,7 @@
 #define SIXTEEN_BITS_IN_BYTES 2
 #define THIRTY_TWO_BITS_IN_BYTES 4
 #define SIXTY_FOUR_BITS_IN_BYTES 8
+#define BITS_PER_BYTE 8
 
 LLVMValueRef build_terminal_expr(IRState *state, const TerminalExpr *term, const LLVMTypeRef d_type, bool store,
                                  bool is_comptime);
@@ -24,7 +25,7 @@ LLVMValueRef build_identifier(const IRState *state, const IdentifierKey *ident_k
                               bool store);
 LLVMValueRef build_primitive_literal(const IRState *state, const PrimitiveLiteral *primitive_lit,
                                      const LLVMTypeRef d_type, bool store);
-LLVMValueRef build_struct_literal(IRState *state, const StructLiteral *struct_lit, bool store);
+LLVMValueRef build_struct_literal(IRState *state, const StructLiteral *struct_lit, bool store, bool is_comptime);
 LLVMValueRef build_struct_access(IRState *state, const StructAccess *struct_access, bool store);
 LLVMValueRef build_array_literal(IRState *state, const ArrayLiteral *array_lit, bool store, bool is_comptime);
 LLVMValueRef build_array_access(IRState *state, const ArrayAccess *array_access, bool store);
@@ -33,6 +34,11 @@ void build_comptime_array_literal(IRState *state, const ArrayLiteral *array_lit,
                                   LLVMTypeRef element_type, LLVMValueRef out_ptr);
 void build_non_comptime_array_literal(IRState *state, const ArrayLiteral *array_lit, LLVMTypeRef element_type,
                                       LLVMValueRef out_ptr);
+void build_comptime_struct_literal(IRState *state, const StructLiteral *struct_lit, LLVMTypeRef struct_type,
+                                   const TypeDefinitionRef *type_def, LLVMValueRef out_ptr);
+void build_non_comptime_struct_literal(IRState *state, const StructLiteral *struct_lit, LLVMTypeRef struct_type,
+                                       const TypeDefinitionRef *type_def, LLVMValueRef out_ptr);
+
 int get_type_num_bytes(const DataType *d_type);
 
 LLVMValueRef build_expression(IRState *state, const Expression *expr, const LLVMTypeRef d_type, bool store) {
@@ -60,7 +66,7 @@ LLVMValueRef build_terminal_expr(IRState *state, const TerminalExpr *term, const
     result = build_func_call(state, &term->item.t_union.func_call, d_type, store);
     break;
   case TERM_STRUCT_LITERAL:
-    result = build_struct_literal(state, &term->item.t_union.struct_literal, store);
+    result = build_struct_literal(state, &term->item.t_union.struct_literal, store, is_comptime);
     break;
   case TERM_ARRAY_LITERAL:
     result = build_array_literal(state, &term->item.t_union.array_literal, store, is_comptime);
@@ -235,7 +241,7 @@ LLVMValueRef build_func_call(IRState *state, const FunctionCall *func_call, cons
   return ptr;
 }
 
-LLVMValueRef build_struct_literal(IRState *state, const StructLiteral *struct_lit, bool store) {
+LLVMValueRef build_struct_literal(IRState *state, const StructLiteral *struct_lit, bool store, bool is_comptime) {
   assert(struct_lit->d_type->d_kind == D_STRUCT);
 
   const LLVMTypeRef struct_type = get_type(state, struct_lit->d_type);
@@ -244,12 +250,10 @@ LLVMValueRef build_struct_literal(IRState *state, const StructLiteral *struct_li
 
   LLVMValueRef ptr = LLVMBuildAlloca(state->builder, struct_type, "alloc_struct");
 
-  for (size_t i = 0; i < struct_lit->field_assignments.count; i++) {
-    FieldAssignment *current = &struct_lit->field_assignments.elements[i];
-
-    LLVMValueRef field_ptr = LLVMBuildStructGEP2(state->builder, struct_type, ptr, i, current->name);
-    LLVMValueRef field_result = build_expression(state, &current->expression, type_def->field_types[i], false);
-    LLVMBuildStore(state->builder, field_result, field_ptr);
+  if (is_comptime) {
+    build_comptime_struct_literal(state, struct_lit, struct_type, type_def, ptr);
+  } else {
+    build_non_comptime_struct_literal(state, struct_lit, struct_type, type_def, ptr);
   }
 
   if (store) {
@@ -369,6 +373,39 @@ void build_non_comptime_array_literal(IRState *state, const ArrayLiteral *array_
     LLVMValueRef item_ptr = LLVMBuildInBoundsGEP2(state->builder, element_type, out_ptr, &index, 1, "set_element");
     LLVMValueRef item_value = build_expression(state, current, element_type, false);
     LLVMBuildStore(state->builder, item_value, item_ptr);
+  }
+}
+
+void build_comptime_struct_literal(IRState *state, const StructLiteral *struct_lit, LLVMTypeRef struct_type,
+                                   const TypeDefinitionRef *type_def, LLVMValueRef out_ptr) {
+  LLVMValueRef global = LLVMAddGlobal(state->module, struct_type, "global_struct");
+  LLVMSetGlobalConstant(global, true);
+
+  LLVMValueRef field_values[struct_lit->field_assignments.count];
+  // TODO: Think there may be a better way to compute the struct size, should be done before LLVM
+  int struct_size = 0;
+  for (size_t i = 0; i < struct_lit->field_assignments.count; i++) {
+    FieldAssignment *current = &struct_lit->field_assignments.elements[i];
+    field_values[i] = build_expression(state, &current->expression, type_def->field_types[i], false);
+    // TODO: This will currently break for nested structs - also should see if we need to do anything with alignment
+    // when fields are of different sizes
+    struct_size += LLVMGetIntTypeWidth(type_def->field_types[i]) / BITS_PER_BYTE;
+  }
+  LLVMValueRef const_struct = LLVMConstNamedStruct(struct_type, field_values, struct_lit->field_assignments.count);
+  LLVMSetInitializer(global, const_struct);
+
+  LLVMValueRef mem_size = LLVMConstInt(LLVMInt32TypeInContext(state->context), struct_size, false);
+  LLVMBuildMemCpy(state->builder, out_ptr, 0, global, 0, mem_size);
+}
+
+void build_non_comptime_struct_literal(IRState *state, const StructLiteral *struct_lit, LLVMTypeRef struct_type,
+                                       const TypeDefinitionRef *type_def, LLVMValueRef out_ptr) {
+  for (size_t i = 0; i < struct_lit->field_assignments.count; i++) {
+    FieldAssignment *current = &struct_lit->field_assignments.elements[i];
+
+    LLVMValueRef field_ptr = LLVMBuildStructGEP2(state->builder, struct_type, out_ptr, i, current->name);
+    LLVMValueRef field_result = build_expression(state, &current->expression, type_def->field_types[i], false);
+    LLVMBuildStore(state->builder, field_result, field_ptr);
   }
 }
 

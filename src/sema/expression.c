@@ -132,7 +132,15 @@ bool is_comptime(const Expression *expr) {
   case TERM_STRUCT_LITERAL:
     const StructLiteral *struct_lit = &term->item.t_union.struct_literal;
     for (size_t i = 0; i < struct_lit->field_assignments.count; i++) {
-      if (!is_comptime(&struct_lit->field_assignments.elements[i].expression)) {
+      const Expression *field_expr = &struct_lit->field_assignments.elements[i].expression;
+
+      // TODO: Currently, nested structs are not considered compile time, this should be updated
+      if (field_expr->e_type != E_TERMINAL) {
+        return false;
+      }
+
+      const TerminalExpr *term_expr = &field_expr->e_union.term;
+      if (term_expr->item.t_type != TERM_PRIMITIVE_LITERAL) {
         return false;
       }
     }

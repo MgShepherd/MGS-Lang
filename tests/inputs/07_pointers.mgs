@@ -1,0 +1,39 @@
+-- TEST basic integer pointer
+-- EXPECTED_STATUS_CODE 12
+main: func() -> i64 {
+  x: i64 = 10;
+  y: *i64 = &x;
+  return 12;
+}
+
+-- TEST basic variable integer pointer
+-- EXPECTED_STATUS_CODE 12
+main: func() -> i64 {
+  // TODO: Taking a variable pointer to an none varaible identifier should error
+  x: var i64 = 10;
+  y: *var i64 = &x;
+  return 12;
+}
+
+-- TEST Using pointer data type when expression is not a pointer
+-- EXPECTED_COMPILATION_ERROR Expected expression to have pointer type
+main: func() -> i64 {
+  x: i64 = 10;
+  y: *i64 = x;
+  return 12;
+}
+
+-- TEST Using variable reference when expression is not a pointer type
+-- EXPECTED_COMPILATION_ERROR Expression has unexpected pointer type
+main: func() -> i64 {
+  x: i64 = 10;
+  y: i64 = &x;
+  return 12;
+}
+
+-- TEST Attempting to take reference of something which is not an identifier
+-- EXPECTED_COMPILATION_ERROR Unary operations are currently only supported on identifier types
+main: func() -> i64 {
+  y: i64 = &10;
+  return 12;
+}

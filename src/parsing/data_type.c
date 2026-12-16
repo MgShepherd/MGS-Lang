@@ -19,6 +19,9 @@ unsigned char parse_data_type(DataType *data_type, ParseState *state) {
     return 1;
   }
 
+  // TODO: Support for a variable pointer value (different to a pointer to a variable)
+  data_type->pointer = expect_next(T_STAR, state) != NULL;
+
   data_type->variable = expect_next(T_VAR, state) != NULL;
 
   const TokenType next = peek_index(state->tokens, state->idx);

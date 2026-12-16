@@ -14,12 +14,14 @@
 #define ARRAY_LEN_ESTIMATE 5
 
 unsigned char parse_terminal_expr(TerminalExpr *term, ParseState *state);
+unsigned char parse_unary_expr(UnaryExpr *unary, ParseState *state);
 unsigned char parse_primitive_literal(PrimitiveLiteral *primitive_lit, ParseState *state);
 unsigned char parse_func_call(FunctionCall *func_call, ParseState *state);
 unsigned char parse_expression_list(Expressions *expressions, ParseState *state, const TokenType list_end_type);
 unsigned char parse_field_assignments(FieldAssignments *field_assignments, ParseState *state);
 unsigned char parse_struct_literal(StructLiteral *struct_lit, ParseState *state);
 unsigned char parse_array_literal(ArrayLiteral *array_lit, ParseState *state);
+void terminal_expression_free(TerminalExpr *term);
 
 char *get_terminal_name(const Terminal *term) {
   static const char *CALL_PREFIX = "call_";
@@ -77,6 +79,19 @@ unsigned char parse_expression(Expression *expression, ParseState *state) {
     return 1;
   }
 
+  // TODO: Suppport for unary expressions as part of compound expression
+  if (state->tokens->elements[state->idx].t_type == T_AMPERSAND) {
+    UnaryExpr unary;
+    if (parse_unary_expr(&unary, state) != 0) {
+      return 1;
+    }
+
+    expression->e_type = E_UNARY;
+    expression->e_union.unary = unary;
+    expression->is_comptime = false;
+    return 0;
+  }
+
   TerminalExpr term;
   if (parse_terminal_expr(&term, state) != 0) {
     return 1;
@@ -131,35 +146,43 @@ unsigned char parse_identifier_key(IdentifierKey *ident_key, ParseState *state) 
 void expression_free(Expression *expression) {
   switch (expression->e_type) {
   case E_COMPOUND:
+    terminal_expression_free(&expression->e_union.comp.lhs);
     expression_free(expression->e_union.comp.rhs);
     free(expression->e_union.comp.rhs);
     break;
+  case E_UNARY:
+    terminal_expression_free(&expression->e_union.unary.term);
+    break;
   case E_TERMINAL:
-    if (expression->e_union.term.item.t_type == TERM_FUNC_CALL) {
-      FunctionCall *func_call = &expression->e_union.term.item.t_union.func_call;
-      for (size_t i = 0; i < func_call->parameters.count; i++) {
-        expression_free(&func_call->parameters.elements[i]);
-      }
-      dyn_array_free(&expression->e_union.term.item.t_union.func_call.parameters);
-    } else if (expression->e_union.term.item.t_type == TERM_STRUCT_ACCESS) {
-      StructAccess *struct_access = &expression->e_union.term.item.t_union.struct_access;
-      if (struct_access->field_names != NULL) {
-        free(struct_access->field_names);
-      }
-
-      if (struct_access->field_idxs != NULL) {
-        free(struct_access->field_idxs);
-      }
-    } else if (expression->e_union.term.item.t_type == TERM_ARRAY_LITERAL) {
-      ArrayLiteral *array_lit = &expression->e_union.term.item.t_union.array_literal;
-      for (size_t i = 0; i < array_lit->items.count; i++) {
-        expression_free(&array_lit->items.elements[i]);
-      }
-      dyn_array_free(&array_lit->items);
-    }
+    terminal_expression_free(&expression->e_union.term);
     break;
   default:
     break;
+  }
+}
+
+void terminal_expression_free(TerminalExpr *term) {
+  if (term->item.t_type == TERM_FUNC_CALL) {
+    FunctionCall *func_call = &term->item.t_union.func_call;
+    for (size_t i = 0; i < func_call->parameters.count; i++) {
+      expression_free(&func_call->parameters.elements[i]);
+    }
+    dyn_array_free(&term->item.t_union.func_call.parameters);
+  } else if (term->item.t_type == TERM_STRUCT_ACCESS) {
+    StructAccess *struct_access = &term->item.t_union.struct_access;
+    if (struct_access->field_names != NULL) {
+      free(struct_access->field_names);
+    }
+
+    if (struct_access->field_idxs != NULL) {
+      free(struct_access->field_idxs);
+    }
+  } else if (term->item.t_type == TERM_ARRAY_LITERAL) {
+    ArrayLiteral *array_lit = &term->item.t_union.array_literal;
+    for (size_t i = 0; i < array_lit->items.count; i++) {
+      expression_free(&array_lit->items.elements[i]);
+    }
+    dyn_array_free(&array_lit->items);
   }
 }
 
@@ -226,6 +249,15 @@ unsigned char parse_terminal_expr(TerminalExpr *term, ParseState *state) {
   }
   term->item.t_type = TERM_PRIMITIVE_LITERAL;
   return 0;
+}
+
+unsigned char parse_unary_expr(UnaryExpr *unary, ParseState *state) {
+  assert(state->tokens->elements[state->idx].t_type == T_AMPERSAND);
+
+  unary->op = tok_to_op_type(state->tokens->elements[state->idx++].t_type);
+  assert(unary->op != O_NONE);
+
+  return parse_terminal_expr(&unary->term, state);
 }
 
 unsigned char parse_expression_list(Expressions *expressions, ParseState *state, const TokenType list_end_type) {

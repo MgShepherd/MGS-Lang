@@ -19,6 +19,7 @@ LLVMValueRef build_terminal_expr(IRState *state, const TerminalExpr *term, const
                                  bool is_comptime);
 LLVMValueRef build_compound_expr(IRState *state, const CompoundExpr *comp, const LLVMTypeRef d_type, bool store,
                                  bool is_comptime);
+LLVMValueRef build_unary_expr(IRState *state, const UnaryExpr *unary, const LLVMTypeRef d_type, bool store);
 LLVMValueRef build_func_call(IRState *state, const FunctionCall *func_call, const LLVMTypeRef d_type, bool store);
 
 LLVMValueRef build_identifier(const IRState *state, const IdentifierKey *ident_key, const LLVMTypeRef d_type,
@@ -45,6 +46,8 @@ LLVMValueRef build_expression(IRState *state, const Expression *expr, const LLVM
   switch (expr->e_type) {
   case E_TERMINAL:
     return build_terminal_expr(state, &expr->e_union.term, d_type, store, expr->is_comptime);
+  case E_UNARY:
+    return build_unary_expr(state, &expr->e_union.unary, d_type, store);
   case E_COMPOUND:
     return build_compound_expr(state, &expr->e_union.comp, d_type, store, expr->is_comptime);
   default:
@@ -95,6 +98,21 @@ LLVMValueRef build_terminal_expr(IRState *state, const TerminalExpr *term, const
   }
 
   return result;
+}
+
+LLVMValueRef build_unary_expr(IRState *state, const UnaryExpr *unary, const LLVMTypeRef d_type, bool store) {
+  assert(unary->term.item.t_type == TERM_IDENTIFIER && unary->op == O_REFERENCE);
+  const Identifier *ident = load_identifier(&state->program->identifiers, &unary->term.item.t_union.ident_key);
+  assert(ident->ptr != NULL);
+
+  if (!store) {
+    return ident->ptr;
+  }
+
+  LLVMTypeRef ptr_type = LLVMPointerType(d_type, 0);
+  LLVMValueRef ptr = LLVMBuildAlloca(state->builder, ptr_type, "ptr_alloc");
+  LLVMBuildStore(state->builder, ident->ptr, ptr);
+  return ptr;
 }
 
 LLVMValueRef build_compound_expr(IRState *state, const CompoundExpr *comp, const LLVMTypeRef d_type, bool store,

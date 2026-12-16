@@ -15,6 +15,7 @@
 #define EXPRESSION_TYPES                                                                                               \
   X(E_NONE)                                                                                                            \
   X(E_COMPOUND)                                                                                                        \
+  X(E_UNARY)                                                                                                           \
   X(E_TERMINAL)
 
 #define PRIMITIVE_TYPES                                                                                                \
@@ -38,6 +39,7 @@
   X(O_GT)                                                                                                              \
   X(O_GTE)                                                                                                             \
   X(O_PLUS)                                                                                                            \
+  X(O_REFERENCE)                                                                                                       \
   X(O_MINUS)
 
 #define TERMINAL_TYPES                                                                                                 \
@@ -132,6 +134,7 @@ struct DataType {
   DataTypeUnion d_union;
   DataTypeKind d_kind;
   bool variable;
+  bool pointer;
 };
 
 typedef struct {
@@ -234,9 +237,17 @@ typedef struct {
   Expression *rhs;
 } CompoundExpr;
 
+typedef struct {
+  TerminalExpr term;
+  OperatorType op;
+} UnaryExpr;
+
 typedef union {
   TerminalExpr term;
+  // TODO: Now that we have UnaryExpr, this should be renamed to BinaryExpr
   CompoundExpr comp;
+  // TODO: Support for using UnaryExpr within a CompoundExpression
+  UnaryExpr unary;
 } ExpressionUnion;
 
 struct Expression {

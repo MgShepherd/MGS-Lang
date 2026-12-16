@@ -6,7 +6,9 @@
 #include <assert.h>
 #include <stdio.h>
 
-unsigned char analyse_term_expression(SemaState *state, TerminalExpr *term, const DataType *expr_type);
+unsigned char analyse_term_expression(SemaState *state, TerminalExpr *term, const DataType *expr_type,
+                                      bool is_reference);
+unsigned char analyse_unary_expression(SemaState *state, UnaryExpr *unary, const DataType *expr_type);
 unsigned char analyse_comp_expression(SemaState *state, CompoundExpr *comp, const DataType *expr_type);
 unsigned char analyse_operator_type(OperatorType op, const DataType *expr_type);
 bool is_comptime(const Expression *expr);
@@ -19,7 +21,10 @@ unsigned char analyse_expression(SemaState *state, Expression *expr, const DataT
   unsigned char result = 0;
   switch (expr->e_type) {
   case E_TERMINAL:
-    result = analyse_term_expression(state, &expr->e_union.term, expr_type);
+    result = analyse_term_expression(state, &expr->e_union.term, expr_type, false);
+    break;
+  case E_UNARY:
+    result = analyse_unary_expression(state, &expr->e_union.unary, expr_type);
     break;
   case E_COMPOUND:
     result = analyse_comp_expression(state, &expr->e_union.comp, expr_type);
@@ -32,10 +37,30 @@ unsigned char analyse_expression(SemaState *state, Expression *expr, const DataT
   return result;
 }
 
-unsigned char analyse_term_expression(SemaState *state, TerminalExpr *term, const DataType *expr_type) {
+unsigned char analyse_unary_expression(SemaState *state, UnaryExpr *unary, const DataType *expr_type) {
+  assert(unary->op == O_REFERENCE);
+
+  if (unary->term.item.t_type != TERM_IDENTIFIER) {
+    fprintf(stderr, "Unary operations are currently only supported on identifier types\n");
+    return 1;
+  }
+
+  return analyse_term_expression(state, &unary->term, expr_type, true);
+}
+
+unsigned char analyse_term_expression(SemaState *state, TerminalExpr *term, const DataType *expr_type,
+                                      bool is_reference) {
   if (term->sign != NULL && !is_integer_type(expr_type)) {
     fprintf(stderr, "Invalid use of sign: %s, must only be used with integer values\n",
             t_type_to_string(term->sign->t_type));
+    return 1;
+  }
+
+  if (is_reference != expr_type->pointer) {
+    if (expr_type->pointer)
+      fprintf(stderr, "Expected expression to have pointer type\n");
+    else
+      fprintf(stderr, "Expression has unexpected pointer type\n");
     return 1;
   }
 
@@ -66,7 +91,7 @@ unsigned char analyse_comp_expression(SemaState *state, CompoundExpr *comp, cons
     term_type = &I32_TYPE;
   }
 
-  unsigned char result = analyse_term_expression(state, &comp->lhs, term_type);
+  unsigned char result = analyse_term_expression(state, &comp->lhs, term_type, false);
   if (result != 0) {
     return result;
   }
@@ -81,7 +106,7 @@ unsigned char analyse_comp_expression(SemaState *state, CompoundExpr *comp, cons
   case E_COMPOUND:
     return analyse_comp_expression(state, &comp->rhs->e_union.comp, expr_type);
   case E_TERMINAL:
-    return analyse_term_expression(state, &comp->rhs->e_union.term, term_type);
+    return analyse_term_expression(state, &comp->rhs->e_union.term, term_type, false);
   default:
     assert(false);
   }

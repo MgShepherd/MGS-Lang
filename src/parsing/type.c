@@ -1,3 +1,4 @@
+#include "lexer.h"
 #include "parsing/type.h"
 
 #include <assert.h>
@@ -99,6 +100,8 @@ OperatorType tok_to_op_type(TokenType t_type) {
     return O_GT;
   case T_GTE:
     return O_GTE;
+  case T_AMPERSAND:
+    return O_REFERENCE;
   default:
     return O_NONE;
   }

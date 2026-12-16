@@ -18,7 +18,8 @@ const (
 )
 
 func main() {
-	//TODO: Ensure that tests are run from the root of the project and that the compiler executable exits
+	// TODO: Ensure that tests are run from the root of the project and that the compiler executable exits
+	// TODO: Fix issue where if a program returns code 0, the expected_status_code is not properly checked
 
 	tests, err := file.ProcessTestDirectory("./tests/inputs")
 	if err != nil {

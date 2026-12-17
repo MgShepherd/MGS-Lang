@@ -45,6 +45,18 @@ unsigned char analyse_unary_expression(SemaState *state, UnaryExpr *unary, const
     return 1;
   }
 
+  const char *identifier_name = unary->term.item.t_union.ident_key.name;
+  const Identifier *ident = get_identifier(state, identifier_name);
+  if (ident == NULL) {
+    fprintf(stderr, "Attempting to take pointer to undefined variable: %s\n", identifier_name);
+    return 1;
+  }
+
+  if (expr_type->variable && !ident->d_type.variable) {
+    fprintf(stderr, "Attempted to take variable reference to const identifier\n");
+    return 1;
+  }
+
   return analyse_term_expression(state, &unary->term, expr_type, true);
 }
 

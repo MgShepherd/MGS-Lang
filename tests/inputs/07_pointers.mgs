@@ -14,6 +14,14 @@ main: func() -> i64 {
   return 12;
 }
 
+-- TEST basic array access integer pointer
+-- EXPECTED_STATUS_CODE 23
+main: func() -> i64 {
+  my_array: []var i64 = [10, 11, 12, 13, 14, 15, 16];
+  y: *var i64 = &my_array[1];
+  return 23;
+}
+
 -- TEST Using pointer data type when expression is not a pointer
 -- EXPECTED_COMPILATION_ERROR Expected expression to have pointer type
 main: func() -> i64 {
@@ -31,7 +39,7 @@ main: func() -> i64 {
 }
 
 -- TEST Attempting to take reference of something which is not an identifier
--- EXPECTED_COMPILATION_ERROR Unary operations are currently only supported on identifier types
+-- EXPECTED_COMPILATION_ERROR Unary operations are not supported for terminal type
 main: func() -> i64 {
   y: i64 = &10;
   return 12;

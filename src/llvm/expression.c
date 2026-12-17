@@ -101,17 +101,30 @@ LLVMValueRef build_terminal_expr(IRState *state, const TerminalExpr *term, const
 }
 
 LLVMValueRef build_unary_expr(IRState *state, const UnaryExpr *unary, const LLVMTypeRef d_type, bool store) {
-  assert(unary->term.item.t_type == TERM_IDENTIFIER && unary->op == O_REFERENCE);
-  const Identifier *ident = load_identifier(&state->program->identifiers, &unary->term.item.t_union.ident_key);
-  assert(ident->ptr != NULL);
+  assert(unary->op == O_REFERENCE);
+  LLVMValueRef access_ptr;
+
+  switch (unary->term.item.t_type) {
+  case TERM_IDENTIFIER:
+    const Identifier *ident = load_identifier(&state->program->identifiers, &unary->term.item.t_union.ident_key);
+    assert(ident->ptr != NULL);
+    access_ptr = ident->ptr;
+    break;
+  case TERM_ARRAY_ACCESS:
+    const ArrayAccess *arr_access = &unary->term.item.t_union.array_access;
+    access_ptr = get_array_element_ptr(state, &arr_access->ident_key, &arr_access->idx, 1);
+    break;
+  default:
+    assert(false);
+  }
 
   if (!store) {
-    return ident->ptr;
+    return access_ptr;
   }
 
   LLVMTypeRef ptr_type = LLVMPointerType(d_type, 0);
   LLVMValueRef ptr = LLVMBuildAlloca(state->builder, ptr_type, "ptr_alloc");
-  LLVMBuildStore(state->builder, ident->ptr, ptr);
+  LLVMBuildStore(state->builder, access_ptr, ptr);
   return ptr;
 }
 

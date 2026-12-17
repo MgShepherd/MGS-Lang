@@ -9,10 +9,29 @@ main: func() -> i64 {
 -- TEST basic variable integer pointer
 -- EXPECTED_STATUS_CODE 12
 main: func() -> i64 {
-  // TODO: Taking a variable pointer to an none varaible identifier should error
   x: var i64 = 10;
   y: *var i64 = &x;
   return 12;
+}
+
+-- TEST basic array access pointer
+-- EXPECTED_STATUS_CODE 23
+main: func() -> i64 {
+  my_array: []var i64 = [10, 11, 12, 13, 14, 15, 16];
+  y: *var i64 = &my_array[1];
+  return 23;
+}
+
+-- TEST basic struct access pointer
+-- EXPECTED_STATUS_CODE 23
+Person: struct {
+  age: i32
+};
+
+main: func() -> i64 {
+  my_person: Person = {age = 27};
+  y: *i32 = &my_person.age;
+  return 23;
 }
 
 -- TEST Using pointer data type when expression is not a pointer
@@ -32,8 +51,36 @@ main: func() -> i64 {
 }
 
 -- TEST Attempting to take reference of something which is not an identifier
--- EXPECTED_COMPILATION_ERROR Unary operations are currently only supported on identifier types
+-- EXPECTED_COMPILATION_ERROR Unary operations are not supported for terminal type
 main: func() -> i64 {
   y: i64 = &10;
+  return 12;
+}
+
+-- TEST Attempting to take variable reference to a const identifier
+-- EXPECTED_COMPILATION_ERROR Attempted to take variable reference to const identifier
+main: func() -> i64 {
+  x: i64 = 10;
+  y: *var i64 = &x;
+  return 12;
+}
+
+-- TEST Attempting to take variable reference to element of const array
+-- EXPECTED_COMPILATION_ERROR Attempted to take variable reference to const identifier
+main: func() -> i64 {
+  x: []i64 = [12, 13, 14, 15, 16];
+  y: *var i64 = &x[0];
+  return 12;
+}
+
+-- TEST Attempting to take variable reference to element of const struct
+-- EXPECTED_COMPILATION_ERROR Attempted to take variable reference to const identifier
+Person: struct {
+  age: i64
+};
+
+main: func() -> i64 {
+  x: Person = {age = 30};
+  y: *var i64 = &x.age;
   return 12;
 }

@@ -1,3 +1,4 @@
+#include "lexer.h"
 #include "parsing/data_type.h"
 #include "parsing/type.h"
 #include "sema/expression.h"
@@ -12,6 +13,8 @@ unsigned char analyse_unary_expression(SemaState *state, UnaryExpr *unary, const
 unsigned char analyse_comp_expression(SemaState *state, CompoundExpr *comp, const DataType *expr_type);
 unsigned char analyse_operator_type(OperatorType op, const DataType *expr_type);
 bool is_comptime(const Expression *expr);
+bool is_unary_supported_for_terminal(const TerminalType t_type);
+bool is_terminal_variable(const SemaState *state, const Terminal *term);
 
 static const DataType I32_TYPE = {.d_kind = D_PRIMITIVE, .d_union = {.p_type = P_I32}};
 
@@ -40,12 +43,23 @@ unsigned char analyse_expression(SemaState *state, Expression *expr, const DataT
 unsigned char analyse_unary_expression(SemaState *state, UnaryExpr *unary, const DataType *expr_type) {
   assert(unary->op == O_REFERENCE);
 
-  if (unary->term.item.t_type != TERM_IDENTIFIER) {
-    fprintf(stderr, "Unary operations are currently only supported on identifier types\n");
+  if (!is_unary_supported_for_terminal(unary->term.item.t_type)) {
+    fprintf(stderr, "Unary operations are not supported for terminal type: %s\n",
+            term_type_to_string(unary->term.item.t_type));
     return 1;
   }
 
-  return analyse_term_expression(state, &unary->term, expr_type, true);
+  if (analyse_term_expression(state, &unary->term, expr_type, true) != 0) {
+    fprintf(stderr, "Failed to analyse terminal expression as part of unary expression\n");
+    return 1;
+  }
+
+  if (expr_type->variable && !is_terminal_variable(state, &unary->term.item)) {
+    fprintf(stderr, "Attempted to take variable reference to const identifier\n");
+    return 1;
+  }
+
+  return 0;
 }
 
 unsigned char analyse_term_expression(SemaState *state, TerminalExpr *term, const DataType *expr_type,
@@ -178,6 +192,30 @@ bool is_comptime(const Expression *expr) {
       }
       return true;
     }
+  default:
+    assert(false);
+  }
+}
+
+bool is_unary_supported_for_terminal(const TerminalType t_type) {
+  return t_type == TERM_IDENTIFIER || t_type == TERM_ARRAY_ACCESS || t_type == TERM_STRUCT_ACCESS;
+}
+
+bool is_terminal_variable(const SemaState *state, const Terminal *term) {
+  switch (term->t_type) {
+  case TERM_IDENTIFIER:
+    const char *identifier_name = term->t_union.ident_key.name;
+    const Identifier *ident = get_identifier(state, identifier_name);
+    if (ident == NULL) {
+      return false;
+    }
+    return ident->d_type.variable;
+  case TERM_ARRAY_ACCESS:
+    const ArrayAccess *arr_access = &term->t_union.array_access;
+    return arr_access->variable;
+  case TERM_STRUCT_ACCESS:
+    const StructAccess *struct_access = &term->t_union.struct_access;
+    return struct_access->variable;
   default:
     assert(false);
   }

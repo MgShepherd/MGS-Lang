@@ -198,7 +198,7 @@ bool is_comptime(const Expression *expr) {
 }
 
 bool is_unary_supported_for_terminal(const TerminalType t_type) {
-  return t_type == TERM_IDENTIFIER || t_type == TERM_ARRAY_ACCESS;
+  return t_type == TERM_IDENTIFIER || t_type == TERM_ARRAY_ACCESS || t_type == TERM_STRUCT_ACCESS;
 }
 
 bool is_terminal_variable(const SemaState *state, const Terminal *term) {
@@ -213,6 +213,9 @@ bool is_terminal_variable(const SemaState *state, const Terminal *term) {
   case TERM_ARRAY_ACCESS:
     const ArrayAccess *arr_access = &term->t_union.array_access;
     return arr_access->variable;
+  case TERM_STRUCT_ACCESS:
+    const StructAccess *struct_access = &term->t_union.struct_access;
+    return struct_access->variable;
   default:
     assert(false);
   }

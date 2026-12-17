@@ -14,11 +14,23 @@ main: func() -> i64 {
   return 12;
 }
 
--- TEST basic array access integer pointer
+-- TEST basic array access pointer
 -- EXPECTED_STATUS_CODE 23
 main: func() -> i64 {
   my_array: []var i64 = [10, 11, 12, 13, 14, 15, 16];
   y: *var i64 = &my_array[1];
+  return 23;
+}
+
+-- TEST basic struct access pointer
+-- EXPECTED_STATUS_CODE 23
+Person: struct {
+  age: i32
+};
+
+main: func() -> i64 {
+  my_person: Person = {age = 27};
+  y: *i32 = &my_person.age;
   return 23;
 }
 
@@ -50,5 +62,25 @@ main: func() -> i64 {
 main: func() -> i64 {
   x: i64 = 10;
   y: *var i64 = &x;
+  return 12;
+}
+
+-- TEST Attempting to take variable reference to element of const array
+-- EXPECTED_COMPILATION_ERROR Attempted to take variable reference to const identifier
+main: func() -> i64 {
+  x: []i64 = [12, 13, 14, 15, 16];
+  y: *var i64 = &x[0];
+  return 12;
+}
+
+-- TEST Attempting to take variable reference to element of const struct
+-- EXPECTED_COMPILATION_ERROR Attempted to take variable reference to const identifier
+Person: struct {
+  age: i64
+};
+
+main: func() -> i64 {
+  x: Person = {age = 30};
+  y: *var i64 = &x.age;
   return 12;
 }

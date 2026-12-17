@@ -114,6 +114,11 @@ LLVMValueRef build_unary_expr(IRState *state, const UnaryExpr *unary, const LLVM
     const ArrayAccess *arr_access = &unary->term.item.t_union.array_access;
     access_ptr = get_array_element_ptr(state, &arr_access->ident_key, &arr_access->idx, 1);
     break;
+  case TERM_STRUCT_ACCESS:
+    const StructAccess *struct_access = &unary->term.item.t_union.struct_access;
+    access_ptr =
+        get_element_ptr(state, &struct_access->ident_key, struct_access->field_idxs, struct_access->num_field_nestings);
+    break;
   default:
     assert(false);
   }

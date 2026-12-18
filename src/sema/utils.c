@@ -7,9 +7,9 @@
 #include <stdio.h>
 #include <string.h>
 
-const Identifier *get_identifier(const SemaState *state, const char *name) {
+Identifier *get_identifier(const SemaState *state, const char *name) {
   for (size_t i = 0; i < state->program->identifiers.count; i++) {
-    const Identifier *current = &state->program->identifiers.elements[i];
+    Identifier *current = &state->program->identifiers.elements[i];
     if (strcmp(current->name, name) != 0) {
       continue;
     }
@@ -74,18 +74,17 @@ bool is_integer_type(const DataType *d_type) {
   }
 }
 
-
-char* numeric_tok_to_str(const Token *tok, bool is_negative) {
-	assert(tok->item != NULL);
+char *numeric_tok_to_str(const Token *tok, bool is_negative) {
+  assert(tok->item != NULL);
   const size_t input_len = strlen(tok->item);
-	char* num_buf = malloc(sizeof(char) * (input_len + 2));
+  char *num_buf = malloc(sizeof(char) * (input_len + 2));
   char sign = is_negative ? '-' : '+';
   if (snprintf(num_buf, input_len + 2, "%c%s", sign, tok->item) < 0) {
     fprintf(stderr, "Failed to write numerical value to string buffer\n");
     return NULL;
   }
 
-	return num_buf;
+  return num_buf;
 }
 
 bool is_void_type(const DataType *d_type) {

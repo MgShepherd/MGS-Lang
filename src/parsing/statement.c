@@ -19,6 +19,8 @@ unsigned char parse_if_block(Statement *statement, ParseState *state);
 
 unsigned char parse_if_branch(IfBranch *if_branch, ParseState *state);
 
+unsigned char parse_assign_output(AssignmentOutput *assign_output, ParseState *state);
+
 void statement_free(Statement *statement);
 
 unsigned char parse_statements(Statements *statements, ParseState *state, TokenType exit_token) {
@@ -27,6 +29,9 @@ unsigned char parse_statements(Statements *statements, ParseState *state, TokenT
     unsigned char result = 1;
 
     switch (state->tokens->elements[state->idx].t_type) {
+    case T_STAR:
+      result = parse_assign_statement(&statement, state);
+      break;
     case T_IDENTIFIER:
       if (state->tokens->count <= state->idx + 1) {
         fprintf(stderr, "Invalid tokens at end of input\n");
@@ -90,7 +95,14 @@ void statement_free(Statement *statement) {
     expression_free(&statement->s_union.dec.expr);
     break;
   case S_ASSIGNMENT:
-    expression_free(&statement->s_union.assign.expr);
+    AssignmentStatement *assign_statement = &statement->s_union.assign;
+    if (assign_statement->a_output.a_type == A_POINTER_DEREFERENCE) {
+      free(assign_statement->a_output.a_union.pointer_deref.element);
+      // TODO: This is not great that we assign a new datatype just for pointer deref - should be improved but requires
+      // refactoring of deref logic
+      free(assign_statement->a_output.d_type);
+    }
+    expression_free(&assign_statement->expr);
     break;
   case S_RETURN:
     expression_free(&statement->s_union.ret.expr);
@@ -168,28 +180,21 @@ unsigned char parse_assign_statement(Statement *statement, ParseState *state) {
   AssignmentStatement assign;
   assign.a_output.a_type = A_NONE;
 
-  const TokenType next_type = peek_index(state->tokens, state->idx + 1);
+  if (peek_index(state->tokens, state->idx) == T_STAR) {
+    state->idx++;
 
-  if (next_type == T_EQUALS) {
-    if (parse_identifier_key(&assign.a_output.a_union.ident_key, state) != 0) {
-      fprintf(stderr, "Failed to process identifier name for assignment statement\n");
+    assign.a_output.a_type = A_POINTER_DEREFERENCE;
+    AssignmentOutput *element = malloc(sizeof(AssignmentOutput));
+    assert(element != NULL);
+
+    if (parse_assign_output(element, state) != 0) {
       return 1;
     }
-    assign.a_output.a_type = A_IDENTIFIER;
-  } else if (next_type == T_DOT) {
-    assign.a_output.a_type = A_STRUCT_FIELD;
-    if (parse_struct_access(&assign.a_output.a_union.struct_field, state) != 0) {
-      fprintf(stderr, "Failed to read struct access for assignment statement\n");
-      return 1;
-    }
-  } else if (next_type == T_LEFT_SQUARE) {
-    assign.a_output.a_type = A_ARRAY_INDEX;
-    if (parse_array_access(&assign.a_output.a_union.array_index, state) != 0) {
-      fprintf(stderr, "Failed to read array access for assignment statement\n");
-      return 1;
-    }
+    assign.a_output.a_union.pointer_deref.element = element;
   } else {
-    assert(false);
+    if (parse_assign_output(&assign.a_output, state) != 0) {
+      return 1;
+    }
   }
 
   if (expect_next(T_EQUALS, state) == NULL) {
@@ -335,6 +340,34 @@ unsigned char parse_if_branch(IfBranch *if_branch, ParseState *state) {
   if (expect_next(T_RIGHT_CURLY, state) == NULL) {
     fprintf(stderr, "Expected closing curly brace after if statement body\n");
     return 1;
+  }
+
+  return 0;
+}
+
+unsigned char parse_assign_output(AssignmentOutput *assign_output, ParseState *state) {
+  const TokenType next_type = peek_index(state->tokens, state->idx + 1);
+
+  if (next_type == T_EQUALS) {
+    if (parse_identifier_key(&assign_output->a_union.ident_key, state) != 0) {
+      fprintf(stderr, "Failed to process identifier name for assignment statement\n");
+      return 1;
+    }
+    assign_output->a_type = A_IDENTIFIER;
+  } else if (next_type == T_DOT) {
+    assign_output->a_type = A_STRUCT_FIELD;
+    if (parse_struct_access(&assign_output->a_union.struct_field, state) != 0) {
+      fprintf(stderr, "Failed to read struct access for assignment statement\n");
+      return 1;
+    }
+  } else if (next_type == T_LEFT_SQUARE) {
+    assign_output->a_type = A_ARRAY_INDEX;
+    if (parse_array_access(&assign_output->a_union.array_index, state) != 0) {
+      fprintf(stderr, "Failed to read array access for assignment statement\n");
+      return 1;
+    }
+  } else {
+    assert(false);
   }
 
   return 0;

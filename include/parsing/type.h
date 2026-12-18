@@ -68,6 +68,7 @@
   X(A_NONE)                                                                                                            \
   X(A_IDENTIFIER)                                                                                                      \
   X(A_ARRAY_INDEX)                                                                                                     \
+  X(A_POINTER_DEREFERENCE)                                                                                             \
   X(A_STRUCT_FIELD)
 
 #define TYPE_DEFINITION_KINDS                                                                                          \
@@ -100,6 +101,7 @@ typedef struct FieldAssignment FieldAssignment;
 typedef struct TypeDefinition TypeDefinition;
 typedef struct DataType DataType;
 typedef struct Statement Statement;
+typedef struct AssignmentOutput AssignmentOutput;
 
 typedef union {
   int8_t i8;
@@ -179,7 +181,7 @@ typedef struct {
   // type_def, field_idxs, variable and d_type will be populated as part of semantic analysis
   const TypeDefinition *type_def;
   size_t *field_idxs;
-  const DataType *d_type;
+  DataType *d_type;
   // TODO: Is there a better way to handle variable for StructAccess - current solution a bit hacky
   bool variable;
 } StructAccess;
@@ -189,7 +191,7 @@ typedef struct {
   // TODO: Update this to be able to support nested arrays
   const Token *idx_tok;
   // d_type and idx will be populated as part of semantic analysis
-  const DataType *d_type;
+  DataType *d_type;
   size_t idx;
   bool variable;
 } ArrayAccess;
@@ -303,22 +305,26 @@ typedef struct {
   Expression expr;
 } DeclarationStatement;
 
+typedef struct {
+  AssignmentOutput *element;
+} PointerDereference;
+
 typedef union {
   IdentifierKey ident_key;
   StructAccess struct_field;
   ArrayAccess array_index;
+  PointerDereference pointer_deref;
 } AssignmentOutputUnion;
 
-typedef struct {
+struct AssignmentOutput {
   AssignmentType a_type;
   AssignmentOutputUnion a_union;
-} AssignmentOutput;
+  DataType *d_type;
+};
 
 typedef struct {
   AssignmentOutput a_output;
   Expression expr;
-  // d_type will be populated as part of semantic analysis
-  const DataType *d_type;
 } AssignmentStatement;
 
 typedef struct {

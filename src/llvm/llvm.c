@@ -1,10 +1,10 @@
+#include "llvm/llvm.h"
 #include "dynamic_array.h"
 #include "parsing/function.h"
 #include "parsing/type.h"
 #include "llvm-c/Types.h"
 #include "llvm/expression.h"
 #include "llvm/gep.h"
-#include "llvm/llvm.h"
 #include "llvm/type_definition.h"
 #include "llvm/utils.h"
 
@@ -221,7 +221,8 @@ unsigned char build_declaration_statement(IRState *state, const DeclarationState
 }
 
 void build_assignment_statement(IRState *state, const AssignmentStatement *assign) {
-  assert(assign != NULL && assign->d_type->d_kind != D_NONE);
+  assert(assign != NULL);
+  const LLVMTypeRef statement_type = get_type(state, assign->a_output.d_type);
 
   LLVMValueRef out_ptr;
   switch (assign->a_output.a_type) {
@@ -238,11 +239,18 @@ void build_assignment_statement(IRState *state, const AssignmentStatement *assig
     const ArrayAccess *array_access = &assign->a_output.a_union.array_index;
     out_ptr = get_array_element_ptr(state, &array_access->ident_key, &array_access->idx, 1);
     break;
+  case A_POINTER_DEREFERENCE:
+    const PointerDereference *pointer_deref = &assign->a_output.a_union.pointer_deref;
+    assert(pointer_deref->element->a_type == A_IDENTIFIER);
+    const Identifier *element_ident =
+        load_identifier(&state->program->identifiers, &pointer_deref->element->a_union.ident_key);
+    LLVMTypeRef pointer_type = LLVMPointerType(statement_type, 0);
+    out_ptr = LLVMBuildLoad2(state->builder, pointer_type, element_ident->ptr, "get_pointer");
+    break;
   default:
     assert(false);
   }
 
-  const LLVMTypeRef statement_type = get_type(state, assign->d_type);
   const LLVMValueRef expr_output = build_expression(state, &assign->expr, statement_type, false);
   LLVMBuildStore(state->builder, expr_output, out_ptr);
 }

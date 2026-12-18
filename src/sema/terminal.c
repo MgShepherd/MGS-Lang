@@ -16,7 +16,7 @@
 
 #define INT_BASE 10
 
-static const DataType LENGTH_TYPE = {.d_kind = D_PRIMITIVE, .d_union = {.p_type = P_I32}};
+static DataType LENGTH_TYPE = {.d_kind = D_PRIMITIVE, .d_union = {.p_type = P_I32}};
 
 int field_assignment_compare(const void *item1, const void *item2);
 
@@ -234,7 +234,7 @@ unsigned char analyse_array_access(SemaState *state, ArrayAccess *array_access, 
     return 1;
   }
 
-  const DataType *element_type = ident->d_type.d_union.a_type.element_type;
+  DataType *element_type = ident->d_type.d_union.a_type.element_type;
   if (expr_type != NULL && !do_data_types_match(element_type, expr_type)) {
     fprintf(stderr, "Expected type %s, got %s\n", d_type_to_string(expr_type), d_type_to_string(element_type));
     return 1;

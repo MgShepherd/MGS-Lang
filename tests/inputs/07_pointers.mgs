@@ -10,10 +10,9 @@ main: func() -> i64 {
 -- EXPECTED_STATUS_CODE 100
 main: func() -> i64 {
   x: var i64 = 10;
-  // TODO: Assignment to a rereference value
   y: *var i64 = &x;
-  x = 100;
-  return *y;
+  *y = 100;
+  return x;
 }
 
 -- TEST basic array access pointer

@@ -18,6 +18,9 @@ unsigned char analyse_if_block(SemaState *state, IfBlock *if_block, const DataTy
 unsigned char analyse_if_branch(SemaState *state, IfBranch *if_branch, const DataType *func_type);
 unsigned char analyse_void_statement(SemaState *state, VoidStatement *void_s);
 
+unsigned char analyse_assign_output(SemaState *state, AssignmentOutput *assign_output);
+unsigned char analyse_pointer_dereference(SemaState *state, PointerDereference *pointer_deref);
+
 static const DataType BOOL_TYPE = {.d_kind = D_PRIMITIVE, .d_union = {.p_type = P_BOOL}};
 static const DataType VOID_TYPE = {.d_kind = D_PRIMITIVE, .d_union = {.p_type = P_VOID}};
 
@@ -91,56 +94,11 @@ unsigned char analyse_dec_statement(SemaState *state, DeclarationStatement *dec)
 }
 
 unsigned char analyse_assign_statement(SemaState *state, AssignmentStatement *assign) {
-  const Identifier *ident = NULL;
-  switch (assign->a_output.a_type) {
-  case A_IDENTIFIER:
-    IdentifierKey *ident_key = &assign->a_output.a_union.ident_key;
-    ident = get_identifier(state, ident_key->name);
-
-    if (ident == NULL) {
-      fprintf(stderr, "Undefined variable: %s\n", ident_key->name);
-      return 1;
-    }
-
-    ident_key->scope = ident->scope;
-    assign->d_type = &ident->d_type;
-
-    if (!assign->d_type->variable) {
-      fprintf(stderr, "Attempted to modify constant: %s\n", ident->name);
-      return 1;
-    }
-    break;
-  case A_STRUCT_FIELD:
-    StructAccess *struct_field = &assign->a_output.a_union.struct_field;
-    if (analyse_struct_access(state, struct_field, NULL) != 0) {
-      fprintf(stderr, "Failed to analyse struct field for assignment statement\n");
-      return 1;
-    }
-
-    assign->d_type = struct_field->d_type;
-    if (!struct_field->variable) {
-      fprintf(stderr, "Attempted to modify constant: %s\n", struct_field->ident_key.name);
-      return 1;
-    }
-    break;
-  case A_ARRAY_INDEX:
-    ArrayAccess *array_access = &assign->a_output.a_union.array_index;
-    if (analyse_array_access(state, array_access, NULL) != 0) {
-      fprintf(stderr, "Failed to analyse array access for assignment statement\n");
-      return 1;
-    }
-
-    assign->d_type = array_access->d_type;
-    if (!array_access->variable) {
-      fprintf(stderr, "Attempted to modify element of constant array: %s\n", array_access->ident_key.name);
-      return 1;
-    }
-    break;
-  default:
-    assert(false);
+  if (analyse_assign_output(state, &assign->a_output) != 0) {
+    return 1;
   }
 
-  return analyse_expression(state, &assign->expr, assign->d_type);
+  return analyse_expression(state, &assign->expr, assign->a_output.d_type);
 }
 
 unsigned char analyse_ret_statement(SemaState *state, ReturnStatement *ret, const DataType *func_type) {
@@ -191,4 +149,89 @@ unsigned char analyse_if_branch(SemaState *state, IfBranch *if_branch, const Dat
 
 unsigned char analyse_void_statement(SemaState *state, VoidStatement *void_s) {
   return analyse_expression(state, &void_s->expr, &VOID_TYPE);
+}
+
+unsigned char analyse_assign_output(SemaState *state, AssignmentOutput *assign_output) {
+  Identifier *ident = NULL;
+  switch (assign_output->a_type) {
+  case A_POINTER_DEREFERENCE:
+    PointerDereference *pointer_deref = &assign_output->a_union.pointer_deref;
+    if (analyse_pointer_dereference(state, pointer_deref) != 0) {
+      return 1;
+    }
+
+    DataType *updated_d_type = malloc(sizeof(DataType));
+    assert(updated_d_type != NULL);
+    *updated_d_type = *pointer_deref->element->d_type;
+    updated_d_type->pointer = false;
+
+    assign_output->d_type = updated_d_type;
+
+    if (!pointer_deref->element->d_type->variable) {
+      fprintf(stderr, "Attempted to modify constant: %s\n", ident->name);
+      return 1;
+    }
+    break;
+  case A_IDENTIFIER:
+    IdentifierKey *ident_key = &assign_output->a_union.ident_key;
+    ident = get_identifier(state, ident_key->name);
+
+    if (ident == NULL) {
+      fprintf(stderr, "Undefined variable: %s\n", ident_key->name);
+      return 1;
+    }
+
+    ident_key->scope = ident->scope;
+    assign_output->d_type = &ident->d_type;
+
+    if (!ident->d_type.variable) {
+      fprintf(stderr, "Attempted to modify constant: %s\n", ident->name);
+      return 1;
+    }
+    break;
+  case A_STRUCT_FIELD:
+    StructAccess *struct_field = &assign_output->a_union.struct_field;
+    if (analyse_struct_access(state, struct_field, NULL) != 0) {
+      fprintf(stderr, "Failed to analyse struct field for assign_outputment statement\n");
+      return 1;
+    }
+
+    assign_output->d_type = struct_field->d_type;
+
+    if (!struct_field->variable) {
+      fprintf(stderr, "Attempted to modify constant: %s\n", struct_field->ident_key.name);
+      return 1;
+    }
+    break;
+  case A_ARRAY_INDEX:
+    ArrayAccess *array_access = &assign_output->a_union.array_index;
+    if (analyse_array_access(state, array_access, NULL) != 0) {
+      fprintf(stderr, "Failed to analyse array access for assign_outputment statement\n");
+      return 1;
+    }
+
+    assign_output->d_type = array_access->d_type;
+
+    if (!array_access->variable) {
+      fprintf(stderr, "Attempted to modify element of constant array: %s\n", array_access->ident_key.name);
+      return 1;
+    }
+    break;
+  default:
+    assert(false);
+  }
+  return 0;
+}
+
+unsigned char analyse_pointer_dereference(SemaState *state, PointerDereference *pointer_deref) {
+  if (analyse_assign_output(state, pointer_deref->element) != 0) {
+    return 1;
+  }
+
+  if (!pointer_deref->element->d_type->pointer) {
+    fprintf(stderr, "Attempted to dereference non-pointer type\n");
+    return 1;
+  }
+
+  return 0;
 }

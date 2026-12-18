@@ -1,7 +1,7 @@
+#include "sema/expression.h"
 #include "lexer.h"
 #include "parsing/data_type.h"
 #include "parsing/type.h"
-#include "sema/expression.h"
 #include "sema/terminal.h"
 #include "sema/utils.h"
 #include <assert.h>

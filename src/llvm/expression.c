@@ -40,6 +40,9 @@ void build_comptime_struct_literal(IRState *state, const StructLiteral *struct_l
 void build_non_comptime_struct_literal(IRState *state, const StructLiteral *struct_lit, LLVMTypeRef struct_type,
                                        const TypeDefinitionRef *type_def, LLVMValueRef out_ptr);
 
+LLVMValueRef build_reference(IRState *state, const UnaryExpr *unary, const LLVMTypeRef d_type, bool store);
+LLVMValueRef build_dereference(IRState *state, const UnaryExpr *unary, const LLVMTypeRef d_type, bool store);
+
 int get_type_num_bytes(const DataType *d_type);
 
 LLVMValueRef build_expression(IRState *state, const Expression *expr, const LLVMTypeRef d_type, bool store) {
@@ -101,36 +104,13 @@ LLVMValueRef build_terminal_expr(IRState *state, const TerminalExpr *term, const
 }
 
 LLVMValueRef build_unary_expr(IRState *state, const UnaryExpr *unary, const LLVMTypeRef d_type, bool store) {
-  assert(unary->op == O_REFERENCE);
-  LLVMValueRef access_ptr;
-
-  switch (unary->term.item.t_type) {
-  case TERM_IDENTIFIER:
-    const Identifier *ident = load_identifier(&state->program->identifiers, &unary->term.item.t_union.ident_key);
-    assert(ident->ptr != NULL);
-    access_ptr = ident->ptr;
-    break;
-  case TERM_ARRAY_ACCESS:
-    const ArrayAccess *arr_access = &unary->term.item.t_union.array_access;
-    access_ptr = get_array_element_ptr(state, &arr_access->ident_key, &arr_access->idx, 1);
-    break;
-  case TERM_STRUCT_ACCESS:
-    const StructAccess *struct_access = &unary->term.item.t_union.struct_access;
-    access_ptr =
-        get_element_ptr(state, &struct_access->ident_key, struct_access->field_idxs, struct_access->num_field_nestings);
-    break;
-  default:
-    assert(false);
+  if (unary->op == O_REFERENCE) {
+    return build_reference(state, unary, d_type, store);
+  } else if (unary->op == O_DEREFERENCE) {
+    return build_dereference(state, unary, d_type, store);
   }
 
-  if (!store) {
-    return access_ptr;
-  }
-
-  LLVMTypeRef ptr_type = LLVMPointerType(d_type, 0);
-  LLVMValueRef ptr = LLVMBuildAlloca(state->builder, ptr_type, "ptr_alloc");
-  LLVMBuildStore(state->builder, access_ptr, ptr);
-  return ptr;
+  assert(false);
 }
 
 LLVMValueRef build_compound_expr(IRState *state, const CompoundExpr *comp, const LLVMTypeRef d_type, bool store,
@@ -470,4 +450,55 @@ int get_type_num_bytes(const DataType *d_type) {
   default:
     assert(false);
   }
+}
+
+LLVMValueRef build_reference(IRState *state, const UnaryExpr *unary, const LLVMTypeRef d_type, bool store) {
+  LLVMValueRef access_ptr;
+
+  switch (unary->term.item.t_type) {
+  case TERM_IDENTIFIER:
+    const Identifier *ident = load_identifier(&state->program->identifiers, &unary->term.item.t_union.ident_key);
+    assert(ident->ptr != NULL);
+    access_ptr = ident->ptr;
+    break;
+  case TERM_ARRAY_ACCESS:
+    const ArrayAccess *arr_access = &unary->term.item.t_union.array_access;
+    access_ptr = get_array_element_ptr(state, &arr_access->ident_key, &arr_access->idx, 1);
+    break;
+  case TERM_STRUCT_ACCESS:
+    const StructAccess *struct_access = &unary->term.item.t_union.struct_access;
+    access_ptr =
+        get_element_ptr(state, &struct_access->ident_key, struct_access->field_idxs, struct_access->num_field_nestings);
+    break;
+  default:
+    assert(false);
+  }
+
+  if (!store) {
+    return access_ptr;
+  }
+
+  LLVMTypeRef ptr_type = LLVMPointerType(d_type, 0);
+  LLVMValueRef ptr = LLVMBuildAlloca(state->builder, ptr_type, "ptr_alloc");
+  LLVMBuildStore(state->builder, access_ptr, ptr);
+  return ptr;
+}
+
+LLVMValueRef build_dereference(IRState *state, const UnaryExpr *unary, const LLVMTypeRef d_type, bool store) {
+  assert(unary->term.item.t_type == TERM_IDENTIFIER);
+
+  const Identifier *ident = load_identifier(&state->program->identifiers, &unary->term.item.t_union.ident_key);
+  assert(ident->ptr != NULL || ident->d_type.pointer);
+
+  LLVMTypeRef ptr_type = LLVMPointerType(d_type, 0);
+  LLVMValueRef pointer_val = LLVMBuildLoad2(state->builder, ptr_type, ident->ptr, "get_pointer");
+  LLVMValueRef dereferenced = LLVMBuildLoad2(state->builder, d_type, pointer_val, "deref_pointer");
+
+  if (!store) {
+    return dereferenced;
+  }
+
+  LLVMValueRef new_mem_location = LLVMBuildAlloca(state->builder, d_type, "new_mem_location");
+  LLVMBuildStore(state->builder, dereferenced, new_mem_location);
+  return new_mem_location;
 }

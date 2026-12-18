@@ -102,6 +102,8 @@ OperatorType tok_to_op_type(TokenType t_type) {
     return O_GTE;
   case T_AMPERSAND:
     return O_REFERENCE;
+  case T_STAR:
+    return O_DEREFERENCE;
   default:
     return O_NONE;
   }

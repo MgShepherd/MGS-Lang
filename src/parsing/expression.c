@@ -80,7 +80,8 @@ unsigned char parse_expression(Expression *expression, ParseState *state) {
   }
 
   // TODO: Suppport for unary expressions as part of compound expression
-  if (state->tokens->elements[state->idx].t_type == T_AMPERSAND) {
+  if (state->tokens->elements[state->idx].t_type == T_AMPERSAND ||
+      state->tokens->elements[state->idx].t_type == T_STAR) {
     UnaryExpr unary;
     if (parse_unary_expr(&unary, state) != 0) {
       return 1;
@@ -252,7 +253,8 @@ unsigned char parse_terminal_expr(TerminalExpr *term, ParseState *state) {
 }
 
 unsigned char parse_unary_expr(UnaryExpr *unary, ParseState *state) {
-  assert(state->tokens->elements[state->idx].t_type == T_AMPERSAND);
+  assert(state->tokens->elements[state->idx].t_type == T_AMPERSAND ||
+         state->tokens->elements[state->idx].t_type == T_STAR);
 
   unary->op = tok_to_op_type(state->tokens->elements[state->idx++].t_type);
   assert(unary->op != O_NONE);

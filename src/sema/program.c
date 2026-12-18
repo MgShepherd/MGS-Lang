@@ -73,6 +73,7 @@ unsigned char analyse_block(SemaState *state, Block *block, const DataType *func
 
 void free_sema_state(SemaState *state) { dyn_array_free(&state->scopes); }
 
+// TODO: Handling function return type to ensure a pointer is not returned instead of a value
 unsigned char analyse_func(SemaState *state, Function *func) {
   if (analyse_parameters(state, &func->parameters) != 0) {
     return 1;

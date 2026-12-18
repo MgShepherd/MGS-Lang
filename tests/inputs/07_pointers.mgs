@@ -1,37 +1,39 @@
 -- TEST basic integer pointer
--- EXPECTED_STATUS_CODE 12
+-- EXPECTED_STATUS_CODE 10
 main: func() -> i64 {
   x: i64 = 10;
   y: *i64 = &x;
-  return 12;
+  return *y;
 }
 
 -- TEST basic variable integer pointer
--- EXPECTED_STATUS_CODE 12
+-- EXPECTED_STATUS_CODE 100
 main: func() -> i64 {
   x: var i64 = 10;
+  // TODO: Assignment to a rereference value
   y: *var i64 = &x;
-  return 12;
+  x = 100;
+  return *y;
 }
 
 -- TEST basic array access pointer
--- EXPECTED_STATUS_CODE 23
+-- EXPECTED_STATUS_CODE 11
 main: func() -> i64 {
   my_array: []var i64 = [10, 11, 12, 13, 14, 15, 16];
-  y: *var i64 = &my_array[1];
-  return 23;
+  y: *i64 = &my_array[1];
+  return *y;
 }
 
 -- TEST basic struct access pointer
--- EXPECTED_STATUS_CODE 23
+-- EXPECTED_STATUS_CODE 27
 Person: struct {
-  age: i32
+  age: i64
 };
 
 main: func() -> i64 {
   my_person: Person = {age = 27};
-  y: *i32 = &my_person.age;
-  return 23;
+  y: *i64 = &my_person.age;
+  return *y;
 }
 
 -- TEST Using pointer data type when expression is not a pointer
@@ -51,7 +53,7 @@ main: func() -> i64 {
 }
 
 -- TEST Attempting to take reference of something which is not an identifier
--- EXPECTED_COMPILATION_ERROR Unary operations are not supported for terminal type
+-- EXPECTED_COMPILATION_ERROR Reference operation not supported for terminal type
 main: func() -> i64 {
   y: i64 = &10;
   return 12;

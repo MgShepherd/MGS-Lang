@@ -40,6 +40,7 @@
   X(O_GTE)                                                                                                             \
   X(O_PLUS)                                                                                                            \
   X(O_REFERENCE)                                                                                                       \
+  X(O_DEREFERENCE)                                                                                                     \
   X(O_MINUS)
 
 #define TERMINAL_TYPES                                                                                                 \

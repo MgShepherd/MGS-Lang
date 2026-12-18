@@ -11,9 +11,11 @@ unsigned char analyse_term_expression(SemaState *state, TerminalExpr *term, cons
                                       bool is_reference);
 unsigned char analyse_unary_expression(SemaState *state, UnaryExpr *unary, const DataType *expr_type);
 unsigned char analyse_comp_expression(SemaState *state, CompoundExpr *comp, const DataType *expr_type);
+unsigned char analyse_reference_unary(SemaState *state, UnaryExpr *unary, const DataType *expr_type);
+unsigned char analyse_dereference_unary(SemaState *state, UnaryExpr *unary, const DataType *expr_type);
 unsigned char analyse_operator_type(OperatorType op, const DataType *expr_type);
 bool is_comptime(const Expression *expr);
-bool is_unary_supported_for_terminal(const TerminalType t_type);
+bool is_reference_supported_for_terminal(const TerminalType t_type);
 bool is_terminal_variable(const SemaState *state, const Terminal *term);
 
 static const DataType I32_TYPE = {.d_kind = D_PRIMITIVE, .d_union = {.p_type = P_I32}};
@@ -41,25 +43,13 @@ unsigned char analyse_expression(SemaState *state, Expression *expr, const DataT
 }
 
 unsigned char analyse_unary_expression(SemaState *state, UnaryExpr *unary, const DataType *expr_type) {
-  assert(unary->op == O_REFERENCE);
+  assert(unary->op == O_REFERENCE || unary->op == O_DEREFERENCE);
 
-  if (!is_unary_supported_for_terminal(unary->term.item.t_type)) {
-    fprintf(stderr, "Unary operations are not supported for terminal type: %s\n",
-            term_type_to_string(unary->term.item.t_type));
-    return 1;
+  if (unary->op == O_REFERENCE) {
+    return analyse_reference_unary(state, unary, expr_type);
   }
 
-  if (analyse_term_expression(state, &unary->term, expr_type, true) != 0) {
-    fprintf(stderr, "Failed to analyse terminal expression as part of unary expression\n");
-    return 1;
-  }
-
-  if (expr_type->variable && !is_terminal_variable(state, &unary->term.item)) {
-    fprintf(stderr, "Attempted to take variable reference to const identifier\n");
-    return 1;
-  }
-
-  return 0;
+  return analyse_dereference_unary(state, unary, expr_type);
 }
 
 unsigned char analyse_term_expression(SemaState *state, TerminalExpr *term, const DataType *expr_type,
@@ -154,6 +144,49 @@ unsigned char analyse_operator_type(OperatorType op, const DataType *expr_type) 
   return 1;
 }
 
+unsigned char analyse_reference_unary(SemaState *state, UnaryExpr *unary, const DataType *expr_type) {
+  if (!is_reference_supported_for_terminal(unary->term.item.t_type)) {
+    fprintf(stderr, "Reference operation not supported for terminal type: %s\n",
+            term_type_to_string(unary->term.item.t_type));
+    return 1;
+  }
+
+  if (analyse_term_expression(state, &unary->term, expr_type, true) != 0) {
+    fprintf(stderr, "Failed to analyse terminal expression as part of unary expression\n");
+    return 1;
+  }
+
+  if (expr_type->variable && !is_terminal_variable(state, &unary->term.item)) {
+    fprintf(stderr, "Attempted to take variable reference to const identifier\n");
+    return 1;
+  }
+
+  return 0;
+}
+
+unsigned char analyse_dereference_unary(SemaState *state, UnaryExpr *unary, const DataType *expr_type) {
+  if (unary->term.item.t_type != TERM_IDENTIFIER) {
+    fprintf(stderr, "Dereference operation only currently support for identifier types\n");
+    return 1;
+  }
+
+  if (analyse_term_expression(state, &unary->term, expr_type, false) != 0) {
+    fprintf(stderr, "Failed to analyse terminal expression as part of unary expression\n");
+    return 1;
+  }
+
+  const char *ident_name = unary->term.item.t_union.ident_key.name;
+  const Identifier *ident = get_identifier(state, ident_name);
+  assert(ident != NULL);
+
+  if (!ident->d_type.pointer) {
+    fprintf(stderr, "Attempted to dereference identifier %s which does not have a pointer type\n", ident_name);
+    return 1;
+  }
+
+  return 0;
+}
+
 bool is_comptime(const Expression *expr) {
   if (expr->e_type != E_TERMINAL) {
     return false;
@@ -197,7 +230,7 @@ bool is_comptime(const Expression *expr) {
   }
 }
 
-bool is_unary_supported_for_terminal(const TerminalType t_type) {
+bool is_reference_supported_for_terminal(const TerminalType t_type) {
   return t_type == TERM_IDENTIFIER || t_type == TERM_ARRAY_ACCESS || t_type == TERM_STRUCT_ACCESS;
 }
 

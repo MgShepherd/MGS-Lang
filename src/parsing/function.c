@@ -24,6 +24,7 @@ void function_free(Function *function) {
 
 unsigned char parse_function(Function *function, ParseState *state) {
   function->param_types = NULL;
+  function->external = false;
 
   const Token *ident_tok = expect_next(T_IDENTIFIER, state);
   if (ident_tok == NULL) {

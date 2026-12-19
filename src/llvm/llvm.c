@@ -1,10 +1,10 @@
-#include "llvm/llvm.h"
 #include "dynamic_array.h"
 #include "parsing/function.h"
 #include "parsing/type.h"
 #include "llvm-c/Types.h"
 #include "llvm/expression.h"
 #include "llvm/gep.h"
+#include "llvm/llvm.h"
 #include "llvm/type_definition.h"
 #include "llvm/utils.h"
 
@@ -120,32 +120,40 @@ unsigned char build_function(IRState *state, Function *func) {
   assert(func->param_types != NULL);
 
   for (size_t i = 0; i < func->parameters.count; i++) {
+    // TODO: Remove this specific workaround for the write function call to convert from array to pointer when we have
+    // better standard library support
+    if (strcmp(func->name, "write") == 0 && i == 1) {
+      func->param_types[i] = LLVMPointerTypeInContext(state->context, 0);
+      continue;
+    }
     func->param_types[i] = get_type(state, &func->parameters.elements[i].d_type);
   }
   func->func_type = LLVMFunctionType(return_type, func->param_types, func->parameters.count, false);
   func->ptr = LLVMAddFunction(state->module, func->name, func->func_type);
 
-  LLVMBasicBlockRef block = LLVMAppendBasicBlockInContext(state->context, func->ptr, func->name);
-  LLVMPositionBuilderAtEnd(state->builder, block);
+  if (!func->external) {
+    LLVMBasicBlockRef block = LLVMAppendBasicBlockInContext(state->context, func->ptr, func->name);
+    LLVMPositionBuilderAtEnd(state->builder, block);
 
-  if (func->parameters.count > 0) {
-    LLVMValueRef params[func->parameters.count];
-    LLVMGetParams(func->ptr, params);
+    if (func->parameters.count > 0) {
+      LLVMValueRef params[func->parameters.count];
+      LLVMGetParams(func->ptr, params);
 
-    for (size_t i = 0; i < func->parameters.count; i++) {
-      const Field *param = &func->parameters.elements[i];
-      Identifier *ident = &state->program->identifiers.elements[param->ident_idx];
-      ident->ptr = LLVMBuildAlloca(state->builder, func->param_types[i], ident->name);
-      assert(ident->ptr != NULL);
-      LLVMBuildStore(state->builder, params[i], ident->ptr);
+      for (size_t i = 0; i < func->parameters.count; i++) {
+        const Field *param = &func->parameters.elements[i];
+        Identifier *ident = &state->program->identifiers.elements[param->ident_idx];
+        ident->ptr = LLVMBuildAlloca(state->builder, func->param_types[i], ident->name);
+        assert(ident->ptr != NULL);
+        LLVMBuildStore(state->builder, params[i], ident->ptr);
+      }
     }
-  }
 
-  state->current_func = func->ptr;
-  for (size_t i = 0; i < func->block.body.count; i++) {
-    if (build_statement(state, &func->block.body.elements[i]) != 0) {
-      fprintf(stderr, "Failed to build statement\n");
-      return 1;
+    state->current_func = func->ptr;
+    for (size_t i = 0; i < func->block.body.count; i++) {
+      if (build_statement(state, &func->block.body.elements[i]) != 0) {
+        fprintf(stderr, "Failed to build statement\n");
+        return 1;
+      }
     }
   }
 

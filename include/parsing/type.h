@@ -380,6 +380,7 @@ typedef struct {
   DataType return_type;
   Fields parameters;
   Block block;
+  bool external;
   // Will be filled is as part of llvm
   LLVMTypeRef *param_types;
   LLVMTypeRef func_type;
@@ -409,6 +410,7 @@ typedef struct {
   Functions functions;
   TypeDefinitions type_defs;
   Identifiers identifiers;
+
   // requires_array_type will be filled in during sema
   // This is needed since we have a single global array type, which we only want to define if the program actually uses
   // arrays

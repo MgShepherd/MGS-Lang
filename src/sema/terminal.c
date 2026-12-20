@@ -23,7 +23,7 @@ int field_assignment_compare(const void *item1, const void *item2);
 unsigned char analyse_array_length_access(StructAccess *struct_access, const DataType *expr_type,
                                           const Identifier *ident);
 unsigned char analyse_struct_field_access(SemaState *state, StructAccess *struct_access, const DataType *expr_type,
-                                          const Identifier *ident);
+                                          const StructType *struct_type);
 unsigned char convert_signed_int_to_lit(PrimitiveLiteral *primitive_lit, const char *int_str);
 unsigned char convert_unsigned_int_to_lit(PrimitiveLiteral *primitive_lit, const char *int_str);
 
@@ -180,9 +180,31 @@ unsigned char analyse_struct_access(SemaState *state, StructAccess *struct_acces
   // Array length access is treated as struct access (internally an array is a struct)
   switch (ident->d_type.d_kind) {
   case D_STRUCT:
-    return analyse_struct_field_access(state, struct_access, expr_type, ident);
+    const StructType *struct_type = &ident->d_type.d_union.s_type;
+    if (analyse_struct_field_access(state, struct_access, expr_type, struct_type) != 0) {
+      return 1;
+    }
+    struct_access->ident_key.scope = ident->scope;
+    struct_access->variable = ident->d_type.variable;
+    return 0;
   case D_ARRAY:
     return analyse_array_length_access(struct_access, expr_type, ident);
+  case D_POINTER:
+    const PointerType *ptr_type = &ident->d_type.d_union.ptr_type;
+    // TODO: Support for accessing array items and array length via pointer
+    if (ptr_type->element_type->d_kind != D_STRUCT) {
+      fprintf(stderr, "Invalid Identifier kind %s for struct acccess\n", d_type_to_string(ptr_type->element_type));
+      return 1;
+    }
+
+    const StructType *element_type = &ptr_type->element_type->d_union.s_type;
+    if (analyse_struct_field_access(state, struct_access, expr_type, element_type) != 0) {
+      return 1;
+    }
+
+    struct_access->ident_key.scope = ident->scope;
+    struct_access->variable = ident->d_type.variable;
+    return 0;
   default:
     fprintf(stderr, "Invalid Identifier kind %s for struct acccess\n", d_type_to_string(&ident->d_type));
     return 1;
@@ -398,11 +420,11 @@ unsigned char analyse_array_length_access(StructAccess *struct_access, const Dat
   return 0;
 }
 unsigned char analyse_struct_field_access(SemaState *state, StructAccess *struct_access, const DataType *expr_type,
-                                          const Identifier *ident) {
-  const StructType *current_type = &ident->d_type.d_union.s_type;
+                                          const StructType *struct_type) {
   Field *field = NULL;
   size_t current_nested_level = 0;
 
+  const StructType *current_type = struct_type;
   struct_access->field_idxs = malloc(sizeof(size_t) * struct_access->num_field_nestings);
   assert(struct_access->field_idxs != NULL);
 
@@ -456,8 +478,6 @@ unsigned char analyse_struct_field_access(SemaState *state, StructAccess *struct
   }
 
   struct_access->d_type = &field->d_type;
-  struct_access->ident_key.scope = ident->scope;
-  struct_access->variable = ident->d_type.variable;
 
   free(field_name);
   return 0;

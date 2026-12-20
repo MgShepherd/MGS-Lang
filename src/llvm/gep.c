@@ -1,9 +1,11 @@
-#include "parsing/type.h"
 #include "llvm/gep.h"
+#include "parsing/type.h"
 
+#include "llvm-c/Core.h"
 #include "llvm/type_definition.h"
 #include "llvm/utils.h"
 #include <assert.h>
+#include <stdio.h>
 
 void build_array_length_check(IRState *state, const IdentifierKey *ident_key, const TypeDefinitionRef *type_def,
                               LLVMValueRef index);
@@ -12,7 +14,15 @@ LLVMValueRef get_element_ptr(IRState *state, const IdentifierKey *ident_key, con
                              size_t num_indices) {
   const Identifier *ident = load_identifier(&state->program->identifiers, ident_key);
   assert(ident_key != NULL && ident->ptr != NULL);
-  const LLVMTypeRef outer_type = get_type(state, &ident->d_type);
+
+  LLVMTypeRef outer_type = get_type(state, &ident->d_type);
+  LLVMValueRef outer_val = ident->ptr;
+
+  // If the identifier type is a pointer, we must first step into that pointer to get access to the struct data
+  if (ident->d_type.d_kind == D_POINTER) {
+    outer_val = LLVMBuildLoad2(state->builder, outer_type, ident->ptr, "deref_ptr");
+    outer_type = get_type(state, ident->d_type.d_union.ptr_type.element_type);
+  }
 
   LLVMValueRef llvm_indices[num_indices + 1];
 
@@ -24,7 +34,7 @@ LLVMValueRef get_element_ptr(IRState *state, const IdentifierKey *ident_key, con
   }
 
   // TODO: Improve how we create LLVM names in order to make IR easier to read/understand
-  return LLVMBuildInBoundsGEP2(state->builder, outer_type, ident->ptr, llvm_indices, num_indices + 1, "access_element");
+  return LLVMBuildInBoundsGEP2(state->builder, outer_type, outer_val, llvm_indices, num_indices + 1, "access_element");
 }
 
 LLVMValueRef get_array_element_ptr(IRState *state, const IdentifierKey *ident_key, const size_t *indices,

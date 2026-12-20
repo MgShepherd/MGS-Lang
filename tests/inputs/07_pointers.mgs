@@ -24,15 +24,30 @@ main: func() -> i64 {
 }
 
 -- TEST basic struct access pointer
--- EXPECTED_STATUS_CODE 27
+-- EXPECTED_STATUS_CODE 30
 Person: struct {
   age: i64
 };
 
 main: func() -> i64 {
-  my_person: Person = {age = 27};
+  my_person: var Person = {age = 27};
   y: *i64 = &my_person.age;
+	my_person.age = 30;
   return *y;
+}
+
+-- TEST accessing field from pointer to struct
+-- EXPECTED_STATUS_CODE 50
+Person: struct {
+  age: i64
+};
+
+main: func() -> i64 {
+  my_person: var Person = {age = 27};
+  my_person_ref: *Person = &my_person;
+	// TODO: Assigning to a struct field via a pointer
+	my_person.age = 50;
+  return my_person_ref.age;
 }
 
 -- TEST passing pointer to function

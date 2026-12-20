@@ -336,7 +336,7 @@ LLVMValueRef build_struct_access(IRState *state, const StructAccess *struct_acce
   const Identifier *ident = load_identifier(&state->program->identifiers, &struct_access->ident_key);
 
   const TypeDefinitionRef *type_def = NULL;
-  if (ident->d_type.d_kind == D_STRUCT) {
+  if (ident->d_type.d_kind == D_STRUCT || ident->d_type.d_kind == D_POINTER) {
     assert(struct_access->type_def != NULL && struct_access->type_def->td_kind == TD_STRUCT);
     const StructDefinition *struct_def = &struct_access->type_def->td_union.s_def;
     assert(struct_def != NULL);

@@ -190,7 +190,7 @@ unsigned char analyse_assign_output(SemaState *state, AssignmentOutput *assign_o
   case A_STRUCT_FIELD:
     StructAccess *struct_field = &assign_output->a_union.struct_field;
     if (analyse_struct_access(state, struct_field, NULL) != 0) {
-      fprintf(stderr, "Failed to analyse struct field for assign_outputment statement\n");
+      fprintf(stderr, "Failed to analyse struct field for assignment statement\n");
       return 1;
     }
 

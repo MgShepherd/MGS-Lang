@@ -5,40 +5,64 @@ import (
 	"fmt"
 	"michael/mgstests/internal/test"
 	"os"
+	"path"
 	"strconv"
 	"strings"
 )
 
 const mgsExtension = "mgs"
 
-func ProcessTestDirectory(testDir string) ([]test.Test, error) {
-	files, err := os.ReadDir(testDir)
+type File interface {
+	Name() string
+	IsDir() bool
+}
+
+func LoadTests(testPath string) ([]test.Test, error) {
+	itemAtPath, err := os.Open(testPath)
 	if err != nil {
-		return []test.Test{}, errors.Join(errors.New("failed to read test directory"), err)
+		return []test.Test{}, errors.Join(fmt.Errorf("failed to read file path: %s", testPath), err)
 	}
 
+	fileInfo, err := itemAtPath.Stat()
+	if err != nil {
+		return []test.Test{}, errors.Join(fmt.Errorf("failed to get information about loaded file"), err)
+	}
+
+	if !fileInfo.IsDir() {
+		return loadTestFile(path.Dir(testPath), fileInfo)
+	}
+
+	entries, err := itemAtPath.ReadDir(0)
 	tests := []test.Test{}
-	for _, file := range files {
-		nameComponents := strings.Split(file.Name(), ".")
-		if file.IsDir() || len(nameComponents) == 1 || nameComponents[len(nameComponents)-1] != mgsExtension {
-			continue
-		}
-
-		fileTests, err := ProcessTestFile(testDir, file.Name())
+	for _, dirEntry := range entries {
+		newTests, err := loadTestFile(testPath, dirEntry)
 		if err != nil {
-			return []test.Test{}, errors.Join(errors.New("failed to process test file"), err)
+			return []test.Test{}, err
 		}
-
-		tests = append(tests, fileTests...)
+		tests = append(tests, newTests...)
 	}
 
 	return tests, nil
 }
 
-func ProcessTestFile(baseDir, fileName string) ([]test.Test, error) {
-	data, err := os.ReadFile(fmt.Sprintf("%s/%s", baseDir, fileName))
+func loadTestFile(basePath string, file File) ([]test.Test, error) {
+	nameComponents := strings.Split(file.Name(), ".")
+	if file.IsDir() || len(nameComponents) == 1 || nameComponents[len(nameComponents)-1] != mgsExtension {
+		return []test.Test{}, fmt.Errorf("file %s is not a valid mgs file", file.Name())
+	}
+
+	fileTests, err := processTestFile(basePath, file)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "Failed to read file: %s/%s\n", baseDir, fileName)
+		return []test.Test{}, errors.Join(errors.New("failed to process test file"), err)
+	}
+
+	return fileTests, nil
+}
+
+func processTestFile(basePath string, testFile File) ([]test.Test, error) {
+	data, err := os.ReadFile(path.Join(basePath, testFile.Name()))
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Failed to read file: %s\n", testFile.Name())
 		return []test.Test{}, err
 	}
 
@@ -64,8 +88,8 @@ func ProcessTestFile(baseDir, fileName string) ([]test.Test, error) {
 
 		// If we have not filled test header, we expect more directives
 		if !currentTest.IsHeaderFilled() {
-			if err := fillTestHeaderFromDirective(&currentTest, nextLine, fileName); err != nil {
-				return []test.Test{}, errors.Join(fmt.Errorf("Invalid test structure in file %s at line %d", fileName, lineNum+1), err)
+			if err := fillTestHeaderFromDirective(&currentTest, nextLine, testFile.Name()); err != nil {
+				return []test.Test{}, errors.Join(fmt.Errorf("Invalid test structure in file %s at line %d", testFile.Name(), lineNum+1), err)
 			}
 			continue
 		}

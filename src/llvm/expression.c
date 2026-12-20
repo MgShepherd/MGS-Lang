@@ -488,11 +488,12 @@ LLVMValueRef build_dereference(IRState *state, const UnaryExpr *unary, const LLV
   assert(unary->term.item.t_type == TERM_IDENTIFIER);
 
   const Identifier *ident = load_identifier(&state->program->identifiers, &unary->term.item.t_union.ident_key);
-  assert(ident->ptr != NULL || ident->d_type.pointer);
+  assert(ident->ptr != NULL || ident->d_type.d_kind == D_POINTER);
 
-  LLVMTypeRef ptr_type = LLVMPointerType(d_type, 0);
+  LLVMTypeRef element_type = get_type(state, ident->d_type.d_union.ptr_type.element_type);
+  LLVMTypeRef ptr_type = LLVMPointerType(element_type, 0);
   LLVMValueRef pointer_val = LLVMBuildLoad2(state->builder, ptr_type, ident->ptr, "get_pointer");
-  LLVMValueRef dereferenced = LLVMBuildLoad2(state->builder, d_type, pointer_val, "deref_pointer");
+  LLVMValueRef dereferenced = LLVMBuildLoad2(state->builder, element_type, pointer_val, "deref_pointer");
 
   if (!store) {
     return dereferenced;

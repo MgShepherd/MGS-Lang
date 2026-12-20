@@ -1,5 +1,5 @@
-#include "lexer.h"
 #include "parsing/data_type.h"
+#include "lexer.h"
 #include "parsing/type.h"
 #include "parsing/utils.h"
 
@@ -10,6 +10,7 @@
 unsigned char parse_primitive(PrimitiveType *primitive_type, ParseState *state);
 unsigned char parse_struct(StructType *struct_type, ParseState *state);
 unsigned char parse_array(ArrayType *array_type, ParseState *state);
+unsigned char parse_pointer(PointerType *ptr_type, ParseState *state);
 unsigned char parse_string(ArrayType *array_type, ParseState *state);
 
 unsigned char parse_data_type(DataType *data_type, ParseState *state) {
@@ -19,9 +20,7 @@ unsigned char parse_data_type(DataType *data_type, ParseState *state) {
     return 1;
   }
 
-  // TODO: Support for a variable pointer value (different to a pointer to a variable)
-  data_type->pointer = expect_next(T_STAR, state) != NULL;
-
+  // TODO: Check support for variable pointer type - does this work as expected
   data_type->variable = expect_next(T_VAR, state) != NULL;
 
   const TokenType next = peek_index(state->tokens, state->idx);
@@ -46,6 +45,11 @@ unsigned char parse_data_type(DataType *data_type, ParseState *state) {
     if (parse_string(&data_type->d_union.a_type, state) != 0) {
       return 1;
     }
+  } else if (next == T_STAR) {
+    data_type->d_kind = D_POINTER;
+    if (parse_pointer(&data_type->d_union.ptr_type, state) != 0) {
+      return 1;
+    }
   } else {
     fprintf(stderr, "Token type %s cannot be converted to data type\n", t_type_to_string(next));
     return 1;
@@ -54,6 +58,7 @@ unsigned char parse_data_type(DataType *data_type, ParseState *state) {
   return 0;
 }
 
+// TODO: Need to fix this so that we are properly logging non-primitive data types
 const char *d_type_to_string(const DataType *data_type) {
   assert(data_type->d_kind != D_NONE);
 
@@ -64,6 +69,8 @@ const char *d_type_to_string(const DataType *data_type) {
     return "ARRAY";
   case D_STRUCT:
     return "STRUCT";
+  case D_POINTER:
+    return "POINTER";
   default:
     assert(false);
   }
@@ -85,6 +92,10 @@ bool do_data_types_match(const DataType *d_type_1, const DataType *d_type_2) {
     const ArrayType *a1_type = &d_type_1->d_union.a_type;
     const ArrayType *a2_type = &d_type_2->d_union.a_type;
     return do_data_types_match(a1_type->element_type, a2_type->element_type);
+  case D_POINTER:
+    const PointerType *ptr1_type = &d_type_1->d_union.ptr_type;
+    const PointerType *ptr2_type = &d_type_2->d_union.ptr_type;
+    return do_data_types_match(ptr1_type->element_type, ptr2_type->element_type);
   default:
     assert(false);
   }
@@ -99,6 +110,12 @@ void data_type_free(DataType *data_type) {
       free(array_type->element_type);
     }
     break;
+  case D_POINTER:
+    const PointerType *pointer_type = &data_type->d_union.ptr_type;
+    if (pointer_type->element_type != NULL) {
+      data_type_free(pointer_type->element_type);
+      free(pointer_type->element_type);
+    }
   default:
     break;
   }
@@ -159,4 +176,13 @@ unsigned char parse_string(ArrayType *array_type, ParseState *state) {
   array_type->element_type->variable = false;
 
   return 0;
+}
+
+unsigned char parse_pointer(PointerType *ptr_type, ParseState *state) {
+  assert(expect_next(T_STAR, state));
+
+  ptr_type->element_type = malloc(sizeof(DataType));
+  assert(ptr_type->element_type != NULL);
+
+  return parse_data_type(ptr_type->element_type, state);
 }

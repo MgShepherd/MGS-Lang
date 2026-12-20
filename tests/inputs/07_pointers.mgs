@@ -48,7 +48,7 @@ main: func() -> i64 {
 }
 
 -- TEST Using pointer data type when expression is not a pointer
--- EXPECTED_COMPILATION_ERROR Expected expression to have pointer type
+-- EXPECTED_COMPILATION_ERROR Variable x does not have expected type POINTER
 main: func() -> i64 {
   x: i64 = 10;
   y: *i64 = x;
@@ -56,7 +56,7 @@ main: func() -> i64 {
 }
 
 -- TEST Using variable reference when expression is not a pointer type
--- EXPECTED_COMPILATION_ERROR Expression has unexpected pointer type
+-- EXPECTED_COMPILATION_ERROR Attempted to use reference operation in non-pointer expression type: P_I64
 main: func() -> i64 {
   x: i64 = 10;
   y: i64 = &x;

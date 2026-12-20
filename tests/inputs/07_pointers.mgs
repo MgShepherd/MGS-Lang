@@ -35,6 +35,18 @@ main: func() -> i64 {
   return *y;
 }
 
+-- TEST passing pointer to function
+-- EXPECTED_STATUS_CODE 20
+my_func: func(x: *var i64) -> void {
+  *x = 20;
+}
+
+main: func() -> i64 {
+  x: var i64 = 100;
+	my_func(&x);
+  return x;
+}
+
 -- TEST Using pointer data type when expression is not a pointer
 -- EXPECTED_COMPILATION_ERROR Expected expression to have pointer type
 main: func() -> i64 {

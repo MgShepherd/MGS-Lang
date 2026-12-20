@@ -7,8 +7,7 @@
 #include <assert.h>
 #include <stdio.h>
 
-unsigned char analyse_term_expression(SemaState *state, TerminalExpr *term, const DataType *expr_type,
-                                      bool is_reference);
+unsigned char analyse_term_expression(SemaState *state, TerminalExpr *term, const DataType *expr_type);
 unsigned char analyse_unary_expression(SemaState *state, UnaryExpr *unary, const DataType *expr_type);
 unsigned char analyse_comp_expression(SemaState *state, CompoundExpr *comp, const DataType *expr_type);
 unsigned char analyse_reference_unary(SemaState *state, UnaryExpr *unary, const DataType *expr_type);
@@ -26,7 +25,7 @@ unsigned char analyse_expression(SemaState *state, Expression *expr, const DataT
   unsigned char result = 0;
   switch (expr->e_type) {
   case E_TERMINAL:
-    result = analyse_term_expression(state, &expr->e_union.term, expr_type, false);
+    result = analyse_term_expression(state, &expr->e_union.term, expr_type);
     break;
   case E_UNARY:
     result = analyse_unary_expression(state, &expr->e_union.unary, expr_type);
@@ -52,19 +51,10 @@ unsigned char analyse_unary_expression(SemaState *state, UnaryExpr *unary, const
   return analyse_dereference_unary(state, unary, expr_type);
 }
 
-unsigned char analyse_term_expression(SemaState *state, TerminalExpr *term, const DataType *expr_type,
-                                      bool is_reference) {
+unsigned char analyse_term_expression(SemaState *state, TerminalExpr *term, const DataType *expr_type) {
   if (term->sign != NULL && !is_integer_type(expr_type)) {
     fprintf(stderr, "Invalid use of sign: %s, must only be used with integer values\n",
             t_type_to_string(term->sign->t_type));
-    return 1;
-  }
-
-  if (is_reference != expr_type->pointer) {
-    if (expr_type->pointer)
-      fprintf(stderr, "Expected expression to have pointer type\n");
-    else
-      fprintf(stderr, "Expression has unexpected pointer type\n");
     return 1;
   }
 
@@ -95,7 +85,7 @@ unsigned char analyse_comp_expression(SemaState *state, CompoundExpr *comp, cons
     term_type = &I32_TYPE;
   }
 
-  unsigned char result = analyse_term_expression(state, &comp->lhs, term_type, false);
+  unsigned char result = analyse_term_expression(state, &comp->lhs, term_type);
   if (result != 0) {
     return result;
   }
@@ -110,7 +100,7 @@ unsigned char analyse_comp_expression(SemaState *state, CompoundExpr *comp, cons
   case E_COMPOUND:
     return analyse_comp_expression(state, &comp->rhs->e_union.comp, expr_type);
   case E_TERMINAL:
-    return analyse_term_expression(state, &comp->rhs->e_union.term, term_type, false);
+    return analyse_term_expression(state, &comp->rhs->e_union.term, term_type);
   default:
     assert(false);
   }
@@ -151,12 +141,19 @@ unsigned char analyse_reference_unary(SemaState *state, UnaryExpr *unary, const 
     return 1;
   }
 
-  if (analyse_term_expression(state, &unary->term, expr_type, true) != 0) {
+  if (expr_type->d_kind != D_POINTER) {
+    fprintf(stderr, "Attempted to use reference operation in non-pointer expression type: %s\n",
+            d_type_to_string(expr_type));
+    return 1;
+  }
+
+  const PointerType *ptr_type = &expr_type->d_union.ptr_type;
+  if (analyse_term_expression(state, &unary->term, ptr_type->element_type) != 0) {
     fprintf(stderr, "Failed to analyse terminal expression as part of unary expression\n");
     return 1;
   }
 
-  if (expr_type->variable && !is_terminal_variable(state, &unary->term.item)) {
+  if (ptr_type->element_type->variable && !is_terminal_variable(state, &unary->term.item)) {
     fprintf(stderr, "Attempted to take variable reference to const identifier\n");
     return 1;
   }
@@ -170,17 +167,23 @@ unsigned char analyse_dereference_unary(SemaState *state, UnaryExpr *unary, cons
     return 1;
   }
 
-  if (analyse_term_expression(state, &unary->term, expr_type, false) != 0) {
-    fprintf(stderr, "Failed to analyse terminal expression as part of unary expression\n");
-    return 1;
-  }
-
   const char *ident_name = unary->term.item.t_union.ident_key.name;
   const Identifier *ident = get_identifier(state, ident_name);
   assert(ident != NULL);
 
-  if (!ident->d_type.pointer) {
-    fprintf(stderr, "Attempted to dereference identifier %s which does not have a pointer type\n", ident_name);
+  if (ident->d_type.d_kind != D_POINTER) {
+    fprintf(stderr, "Attempted to deference non-pointer variable %s\n", ident_name);
+    return 1;
+  }
+
+  const DataType *element_type = ident->d_type.d_union.ptr_type.element_type;
+  if (!do_data_types_match(element_type, expr_type)) {
+    fprintf(stderr, "Expected data type %s, but got %s\n", d_type_to_string(expr_type), d_type_to_string(element_type));
+    return 1;
+  }
+
+  if (analyse_term_expression(state, &unary->term, &ident->d_type) != 0) {
+    fprintf(stderr, "Failed to analyse terminal expression as part of unary expression\n");
     return 1;
   }
 

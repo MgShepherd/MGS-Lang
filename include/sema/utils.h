@@ -9,7 +9,7 @@
  * get_identifier will get any identifier with a matching name which is in the current scope
  * Will return NULL if no identifier can be found
  */
-Identifier *get_identifier(const SemaState *state, const char *name);
+const Identifier *get_identifier(const SemaState *state, const char *name);
 
 const Function *get_function(const Functions *functions, const char *name);
 

@@ -62,6 +62,7 @@
   X(D_NONE)                                                                                                            \
   X(D_STRUCT)                                                                                                          \
   X(D_ARRAY)                                                                                                           \
+  X(D_POINTER)                                                                                                         \
   X(D_PRIMITIVE)
 
 #define ASSIGNMENT_TYPES                                                                                               \
@@ -128,16 +129,20 @@ typedef struct {
 } ArrayType;
 
 typedef struct {
+  DataType *element_type;
+} PointerType;
+
+typedef struct {
   PrimitiveType p_type;
   StructType s_type;
   ArrayType a_type;
+  PointerType ptr_type;
 } DataTypeUnion;
 
 struct DataType {
   DataTypeUnion d_union;
   DataTypeKind d_kind;
   bool variable;
-  bool pointer;
 };
 
 typedef struct {
@@ -181,7 +186,7 @@ typedef struct {
   // type_def, field_idxs, variable and d_type will be populated as part of semantic analysis
   const TypeDefinition *type_def;
   size_t *field_idxs;
-  DataType *d_type;
+  const DataType *d_type;
   // TODO: Is there a better way to handle variable for StructAccess - current solution a bit hacky
   bool variable;
 } StructAccess;
@@ -191,7 +196,7 @@ typedef struct {
   // TODO: Update this to be able to support nested arrays
   const Token *idx_tok;
   // d_type and idx will be populated as part of semantic analysis
-  DataType *d_type;
+  const DataType *d_type;
   size_t idx;
   bool variable;
 } ArrayAccess;
@@ -319,7 +324,7 @@ typedef union {
 struct AssignmentOutput {
   AssignmentType a_type;
   AssignmentOutputUnion a_union;
-  DataType *d_type;
+  const DataType *d_type;
 };
 
 typedef struct {

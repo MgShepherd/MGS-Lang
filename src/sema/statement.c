@@ -1,6 +1,7 @@
 #include "sema/statement.h"
 
 #include "dynamic_array.h"
+#include "parsing/data_type.h"
 #include "parsing/type.h"
 #include "sema/data_type.h"
 #include "sema/expression.h"
@@ -18,8 +19,7 @@ unsigned char analyse_if_block(SemaState *state, IfBlock *if_block, const DataTy
 unsigned char analyse_if_branch(SemaState *state, IfBranch *if_branch, const DataType *func_type);
 unsigned char analyse_void_statement(SemaState *state, VoidStatement *void_s);
 
-unsigned char analyse_assign_output(SemaState *state, AssignmentOutput *assign_output);
-unsigned char analyse_pointer_dereference(SemaState *state, PointerDereference *pointer_deref);
+unsigned char analyse_assign_output(SemaState *state, AssignmentOutput *assign_output, bool is_dereferenced);
 
 static const DataType BOOL_TYPE = {.d_kind = D_PRIMITIVE, .d_union = {.p_type = P_BOOL}};
 static const DataType VOID_TYPE = {.d_kind = D_PRIMITIVE, .d_union = {.p_type = P_VOID}};
@@ -94,7 +94,7 @@ unsigned char analyse_dec_statement(SemaState *state, DeclarationStatement *dec)
 }
 
 unsigned char analyse_assign_statement(SemaState *state, AssignmentStatement *assign) {
-  if (analyse_assign_output(state, &assign->a_output) != 0) {
+  if (analyse_assign_output(state, &assign->a_output, false) != 0) {
     return 1;
   }
 
@@ -151,26 +151,16 @@ unsigned char analyse_void_statement(SemaState *state, VoidStatement *void_s) {
   return analyse_expression(state, &void_s->expr, &VOID_TYPE);
 }
 
-unsigned char analyse_assign_output(SemaState *state, AssignmentOutput *assign_output) {
-  Identifier *ident = NULL;
+unsigned char analyse_assign_output(SemaState *state, AssignmentOutput *assign_output, bool is_dereferenced) {
+  const Identifier *ident = NULL;
   switch (assign_output->a_type) {
   case A_POINTER_DEREFERENCE:
     PointerDereference *pointer_deref = &assign_output->a_union.pointer_deref;
-    if (analyse_pointer_dereference(state, pointer_deref) != 0) {
+    if (analyse_assign_output(state, pointer_deref->element, true) != 0) {
       return 1;
     }
 
-    DataType *updated_d_type = malloc(sizeof(DataType));
-    assert(updated_d_type != NULL);
-    *updated_d_type = *pointer_deref->element->d_type;
-    updated_d_type->pointer = false;
-
-    assign_output->d_type = updated_d_type;
-
-    if (!pointer_deref->element->d_type->variable) {
-      fprintf(stderr, "Attempted to modify constant: %s\n", ident->name);
-      return 1;
-    }
+    assign_output->d_type = pointer_deref->element->d_type;
     break;
   case A_IDENTIFIER:
     IdentifierKey *ident_key = &assign_output->a_union.ident_key;
@@ -184,7 +174,15 @@ unsigned char analyse_assign_output(SemaState *state, AssignmentOutput *assign_o
     ident_key->scope = ident->scope;
     assign_output->d_type = &ident->d_type;
 
-    if (!ident->d_type.variable) {
+    if (is_dereferenced) {
+      if (ident->d_type.d_kind != D_POINTER) {
+        fprintf(stderr, "Attempted to dereference non-pointer type\n");
+        return 1;
+      }
+      assign_output->d_type = ident->d_type.d_union.ptr_type.element_type;
+    }
+
+    if (!assign_output->d_type->variable) {
       fprintf(stderr, "Attempted to modify constant: %s\n", ident->name);
       return 1;
     }
@@ -220,18 +218,5 @@ unsigned char analyse_assign_output(SemaState *state, AssignmentOutput *assign_o
   default:
     assert(false);
   }
-  return 0;
-}
-
-unsigned char analyse_pointer_dereference(SemaState *state, PointerDereference *pointer_deref) {
-  if (analyse_assign_output(state, pointer_deref->element) != 0) {
-    return 1;
-  }
-
-  if (!pointer_deref->element->d_type->pointer) {
-    fprintf(stderr, "Attempted to dereference non-pointer type\n");
-    return 1;
-  }
-
   return 0;
 }

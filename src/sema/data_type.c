@@ -1,5 +1,5 @@
-#include "parsing/type.h"
 #include "sema/data_type.h"
+#include "parsing/type.h"
 #include "sema/utils.h"
 #include <assert.h>
 #include <stdio.h>
@@ -20,6 +20,8 @@ unsigned char analyse_data_type(SemaState *state, DataType *d_type, const Expres
       fprintf(stderr, "Undefined type: %s\n", struct_type->name);
       return 1;
     }
+  } else if (d_type->d_kind == D_POINTER) {
+    return analyse_data_type(state, d_type->d_union.ptr_type.element_type, expr);
   }
   return 0;
 }

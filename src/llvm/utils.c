@@ -55,23 +55,20 @@ const TypeDefinitionRef *load_type_definition(const TypeDefinitionRefs *type_ref
 LLVMTypeRef get_type(IRState *state, const DataType *d_type) {
   assert(state != NULL && d_type->d_kind != D_NONE);
 
-  LLVMTypeRef element_type = NULL;
-
   if (d_type->d_kind == D_PRIMITIVE) {
-    element_type = get_primitive_type(state, d_type->d_union.p_type);
+    return get_primitive_type(state, d_type->d_union.p_type);
   } else if (d_type->d_kind == D_STRUCT) {
     const TypeDefinitionRef *type_def = load_type_definition(&state->type_refs, d_type->d_union.s_type.name);
-    element_type = type_def->ref;
+    return type_def->ref;
   } else if (d_type->d_kind == D_ARRAY) {
     const TypeDefinitionRef *type_def = load_type_definition(&state->type_refs, ARRAY_TYPE_DEFINITION_NAME);
-    element_type = type_def->ref;
-  }
-
-  if (d_type->pointer) {
+    return type_def->ref;
+  } else if (d_type->d_kind == D_POINTER) {
+    LLVMTypeRef element_type = get_type(state, d_type->d_union.ptr_type.element_type);
     return LLVMPointerType(element_type, 0);
   }
 
-  return element_type;
+  assert(false);
 }
 
 LLVMTypeRef get_primitive_type(const IRState *state, PrimitiveType p_type) {

@@ -98,9 +98,6 @@ void statement_free(Statement *statement) {
     AssignmentStatement *assign_statement = &statement->s_union.assign;
     if (assign_statement->a_output.a_type == A_POINTER_DEREFERENCE) {
       free(assign_statement->a_output.a_union.pointer_deref.element);
-      // TODO: This is not great that we assign a new datatype just for pointer deref - should be improved but requires
-      // refactoring of deref logic
-      free(assign_statement->a_output.d_type);
     }
     expression_free(&assign_statement->expr);
     break;

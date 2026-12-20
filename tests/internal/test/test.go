@@ -79,6 +79,12 @@ func (t Test) Run(outFile *os.File) error {
 		if *t.ExitCode != exitErr.ExitCode() {
 			return fmt.Errorf("[ERROR]:\tExpected program exit code %d, but got %d\n", *t.ExitCode, exitErr.ExitCode())
 		}
+
+		return nil
+	}
+
+	if *t.ExitCode != 0 {
+		return fmt.Errorf("[ERROR]:\tExpected program to exit with code: %d, but got 0\n", *t.ExitCode)
 	}
 
 	return nil

@@ -203,7 +203,7 @@ unsigned char analyse_struct_access(SemaState *state, StructAccess *struct_acces
     }
 
     struct_access->ident_key.scope = ident->scope;
-    struct_access->variable = ident->d_type.variable;
+    struct_access->variable = ptr_type->element_type->variable;
     return 0;
   default:
     fprintf(stderr, "Invalid Identifier kind %s for struct acccess\n", d_type_to_string(&ident->d_type));

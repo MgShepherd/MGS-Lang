@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"flag"
 	"fmt"
 	"michael/mgstests/internal/file"
 	"michael/mgstests/internal/test"
@@ -19,9 +20,11 @@ const (
 
 func main() {
 	// TODO: Ensure that tests are run from the root of the project and that the compiler executable exits
-	// TODO: Fix issue where if a program returns code 0, the expected_status_code is not properly checked
 
-	tests, err := file.ProcessTestDirectory("./tests/inputs")
+	testpathFlag := flag.String("path", "./tests/inputs", "The path to the tests to run - can either be a specific mgs file or a directory")
+	flag.Parse()
+
+	tests, err := file.LoadTests(*testpathFlag)
 	if err != nil {
 		fmt.Printf("Failed to process tests: %v\n", err)
 		os.Exit(1)

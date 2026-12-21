@@ -1,8 +1,9 @@
-#include "llvm/utils.h"
+#include "parsing/data_type.h"
 #include "parsing/type.h"
 #include "llvm-c/Core.h"
 #include "llvm-c/Types.h"
 #include "llvm/type_definition.h"
+#include "llvm/utils.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -60,7 +61,7 @@ LLVMTypeRef get_type(IRState *state, const DataType *d_type) {
   } else if (d_type->d_kind == D_STRUCT) {
     const TypeDefinitionRef *type_def = load_type_definition(&state->type_refs, d_type->d_union.s_type.name);
     return type_def->ref;
-  } else if (d_type->d_kind == D_ARRAY) {
+  } else if (d_type->d_kind == D_ARRAY || d_type->d_kind == D_STRING) {
     const TypeDefinitionRef *type_def = load_type_definition(&state->type_refs, ARRAY_TYPE_DEFINITION_NAME);
     return type_def->ref;
   } else if (d_type->d_kind == D_POINTER) {

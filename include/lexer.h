@@ -26,6 +26,7 @@
   X(T_IDENTIFIER)                                                                                                      \
   X(T_NUMERIC_LIT)                                                                                                     \
   X(T_CHARACTER_LIT)                                                                                                   \
+  X(T_STRING_LIT)                                                                                                      \
   X(T_ARROW)                                                                                                           \
   X(T_LEFT_PAREN)                                                                                                      \
   X(T_RIGHT_PAREN)                                                                                                     \

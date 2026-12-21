@@ -23,6 +23,7 @@ unsigned char parse_struct_literal(StructLiteral *struct_lit, ParseState *state)
 unsigned char parse_array_literal(ArrayLiteral *array_lit, ParseState *state);
 void terminal_expression_free(TerminalExpr *term);
 
+// TODO: Improve terminal name for complex types
 char *get_terminal_name(const Terminal *term) {
   static const char *CALL_PREFIX = "call_";
 
@@ -64,6 +65,11 @@ char *get_terminal_name(const Terminal *term) {
     const char *array_access_name = "ARRAY_ACCESS";
     buffer = malloc(sizeof(char) * strlen(array_access_name));
     strcpy(buffer, array_access_name);
+    break;
+  case TERM_STRING_LITERAL:
+    const char *string_lit_name = "STRING";
+    buffer = malloc(sizeof(char) * strlen(string_lit_name));
+    strcpy(buffer, string_lit_name);
     break;
   case T_NONE:
     assert(false);
@@ -242,6 +248,12 @@ unsigned char parse_terminal_expr(TerminalExpr *term, ParseState *state) {
       return 1;
     }
     term->item.t_type = TERM_ARRAY_LITERAL;
+    return 0;
+  } else if (next->t_type == T_STRING_LIT) {
+    assert(next->item != NULL);
+    term->item.t_type = TERM_STRING_LITERAL;
+    term->item.t_union.string_literal.str = next->item;
+    state->idx++;
     return 0;
   }
 

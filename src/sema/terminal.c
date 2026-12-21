@@ -27,6 +27,9 @@ unsigned char analyse_struct_field_access(SemaState *state, StructAccess *struct
 unsigned char convert_signed_int_to_lit(PrimitiveLiteral *primitive_lit, const char *int_str);
 unsigned char convert_unsigned_int_to_lit(PrimitiveLiteral *primitive_lit, const char *int_str);
 
+unsigned char analyse_string_array_access(ArrayAccess *array_access, const DataType *expr_type,
+                                          const Identifier *ident);
+
 unsigned char analyse_func_call(SemaState *state, const FunctionCall *func_call, const DataType *expr_type) {
   const Function *func = get_function(&state->program->functions, func_call->name);
   if (func == NULL) {
@@ -212,9 +215,12 @@ unsigned char analyse_struct_access(SemaState *state, StructAccess *struct_acces
 }
 
 unsigned char analyse_array_literal(SemaState *state, ArrayLiteral *array_lit, const DataType *expr_type) {
-  assert(expr_type->d_kind == D_ARRAY);
-  array_lit->d_type = expr_type;
+  if (expr_type->d_kind != D_ARRAY) {
+    fprintf(stderr, "Attempted to use array literal in non-array type: %s\n", d_type_to_string(expr_type));
+    return 1;
+  }
 
+  array_lit->d_type = expr_type;
   const ArrayType *array_type = &expr_type->d_union.a_type;
 
   for (size_t i = 0; i < array_lit->items.count; i++) {
@@ -233,7 +239,7 @@ unsigned char analyse_array_access(SemaState *state, ArrayAccess *array_access, 
     fprintf(stderr, "Undefined variable: %s\n", array_access->ident_key.name);
     return 1;
   }
-  assert(ident->d_type.d_kind == D_ARRAY);
+  assert(ident->d_type.d_kind == D_ARRAY || ident->d_type.d_kind == D_STRING);
 
   // TODO: Test what happens with negative array access
   char *int_str = numeric_tok_to_str(array_access->idx_tok, false);
@@ -249,6 +255,10 @@ unsigned char analyse_array_access(SemaState *state, ArrayAccess *array_access, 
   }
 
   array_access->idx = (size_t)parsed_int;
+
+  if (ident->d_type.d_kind == D_STRING) {
+    return analyse_string_array_access(array_access, expr_type, ident);
+  }
 
   int64_t length = ident->d_type.d_union.a_type.length;
   if (length != -1 && array_access->idx >= (size_t)length) {
@@ -480,5 +490,35 @@ unsigned char analyse_struct_field_access(SemaState *state, StructAccess *struct
   struct_access->d_type = &field->d_type;
 
   free(field_name);
+  return 0;
+}
+
+unsigned char analyse_string_literal(SemaState *state, StringLiteral *string_lit, const DataType *expr_type) {
+  assert(string_lit->str != NULL && expr_type != NULL);
+  if (!state->requires_array_type) {
+    state->requires_array_type = true;
+  }
+  string_lit->d_type = expr_type;
+  return 0;
+}
+
+unsigned char analyse_string_array_access(ArrayAccess *array_access, const DataType *expr_type,
+                                          const Identifier *ident) {
+  int64_t length = ident->d_type.d_union.str_type.length;
+  if (length != -1 && array_access->idx >= (size_t)length) {
+    fprintf(stderr, "Array index %zu out of bounds for string length %lld\n", array_access->idx, length);
+    return 1;
+  }
+
+  if (expr_type != NULL && (expr_type->d_kind != D_PRIMITIVE || expr_type->d_union.p_type != P_CHAR)) {
+    fprintf(stderr, "Expected type %s, got %s\n", d_type_to_string(expr_type), p_type_to_string(P_CHAR));
+    return 1;
+  }
+
+  array_access->d_type = expr_type;
+  array_access->ident_key.scope = ident->scope;
+  // String items are always constant
+  array_access->variable = false;
+
   return 0;
 }

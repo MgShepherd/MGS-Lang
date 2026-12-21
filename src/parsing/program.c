@@ -133,7 +133,7 @@ Function build_write_function(ParseState *state) {
   Field buf = {.name = "buf", .d_type = buf_type, .ident_idx = state->identifiers.count - 1};
   dyn_array_insert(&write_func.parameters, buf);
 
-  DataType count_type = {.d_kind = D_PRIMITIVE, .d_union = {.p_type = P_I64}};
+  DataType count_type = {.d_kind = D_PRIMITIVE, .d_union = {.p_type = P_I32}};
   Identifier count_ident = {.name = "count", .d_type = count_type};
   dyn_array_insert(&state->identifiers, count_ident);
   Field count = {.name = "count", .d_type = count_type, .ident_idx = state->identifiers.count - 1};

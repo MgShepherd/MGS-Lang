@@ -95,6 +95,9 @@ bool do_data_types_match(const DataType *d_type_1, const DataType *d_type_2) {
     const PointerType *ptr1_type = &d_type_1->d_union.ptr_type;
     const PointerType *ptr2_type = &d_type_2->d_union.ptr_type;
     return do_data_types_match(ptr1_type->element_type, ptr2_type->element_type);
+  case D_STRING:
+    // For Strings, there is nothing additional to check other than that both types are strings
+    return true;
   default:
     assert(false);
   }

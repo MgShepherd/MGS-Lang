@@ -10,7 +10,11 @@ import (
 	"strings"
 )
 
-const mgsExtension = "mgs"
+const (
+	mgsExtension              = "mgs"
+	directiveOpeningSymbolLen = 2
+	directiveMinComponents    = 2
+)
 
 type File interface {
 	Name() string
@@ -33,6 +37,10 @@ func LoadTests(testPath string) ([]test.Test, error) {
 	}
 
 	entries, err := itemAtPath.ReadDir(0)
+	if err != nil {
+		return []test.Test{}, errors.Join(fmt.Errorf("failed to read test directory: %s", testPath), err)
+	}
+
 	tests := []test.Test{}
 	for _, dirEntry := range entries {
 		newTests, err := loadTestFile(testPath, dirEntry)
@@ -73,39 +81,33 @@ func processTestFile(basePath string, testFile File) ([]test.Test, error) {
 	for lineNum, nextLine := range strings.Split(string(data), "\n") {
 		nextLine := strings.TrimSpace(nextLine)
 
-		// If we have the header filled for a test, but reach a directive line, we have reached the end of a test block
-		// TODO: Rather than checking if the header is filled, maybe better to keep processing until we don't have a directive line in order for better errors
-		if currentTest.IsHeaderFilled() && len(nextLine) >= 2 && nextLine[:2] == "--" {
-			currentTest.Body = currentTestBody.String()
-			if len(currentTest.Body) == 0 {
-				return []test.Test{}, fmt.Errorf("Invalid empty body provided for test \"%s\" at line %d", *currentTest.Name, lineNum+1)
+		if len(nextLine) >= directiveOpeningSymbolLen && nextLine[:directiveOpeningSymbolLen] == "--" {
+			if currentTestBody.Len() > 0 {
+				currentTest.Body = currentTestBody.String()
+				if len(currentTest.Body) == 0 {
+					return []test.Test{}, fmt.Errorf("invalid empty body provided for test \"%s\" at line %d", *currentTest.Name, lineNum+1)
+				}
+
+				tests = append(tests, currentTest)
+				currentTestBody.Reset()
+				currentTest = test.Test{}
 			}
 
-			tests = append(tests, currentTest)
-			currentTestBody.Reset()
-			currentTest = test.Test{}
-		}
-
-		// If we have not filled test header, we expect more directives
-		if !currentTest.IsHeaderFilled() {
-			if err := fillTestHeaderFromDirective(&currentTest, nextLine, testFile.Name()); err != nil {
-				return []test.Test{}, errors.Join(fmt.Errorf("Invalid test structure in file %s at line %d", testFile.Name(), lineNum+1), err)
+			if err := processDirectiveLine(&currentTest, nextLine, testFile.Name()); err != nil {
+				return []test.Test{}, errors.Join(fmt.Errorf("invalid test structure in file %s at line %d", testFile.Name(), lineNum+1), err)
 			}
-			continue
-		}
-
-		if len(nextLine) > 0 {
+		} else if len(nextLine) > 0 {
 			if _, err := currentTestBody.WriteString(nextLine); err != nil {
-				return []test.Test{}, errors.Join(fmt.Errorf("Failed to append line to test body"), err)
+				return []test.Test{}, errors.Join(fmt.Errorf("failed to append line to test body"), err)
 			}
 			if _, err = currentTestBody.WriteRune('\n'); err != nil {
-				return []test.Test{}, errors.Join(fmt.Errorf("Failed to append newline to test body"), err)
+				return []test.Test{}, errors.Join(fmt.Errorf("failed to append newline to test body"), err)
 			}
 		}
 	}
 
 	// Process last test in the file
-	if currentTest.IsHeaderFilled() && len(currentTestBody.String()) != 0 {
+	if currentTest.IsHeaderFilled() && currentTestBody.Len() != 0 {
 		currentTest.Body = currentTestBody.String()
 		tests = append(tests, currentTest)
 		currentTest = test.Test{}
@@ -118,18 +120,10 @@ func processTestFile(basePath string, testFile File) ([]test.Test, error) {
 	return tests, nil
 }
 
-func fillTestHeaderFromDirective(t *test.Test, directiveLine, fileName string) error {
-	if len(directiveLine) == 0 {
-		return nil
-	}
-
+func processDirectiveLine(t *test.Test, directiveLine, fileName string) error {
 	elements := strings.Fields(directiveLine)
-	if len(elements) < 1 || elements[0] != "--" {
-		return fmt.Errorf("All directive lines in test header must begin with --")
-	}
-
-	if len(elements) < 2 {
-		return fmt.Errorf("No directive provided after -- in test header")
+	if len(elements) < directiveMinComponents {
+		return fmt.Errorf("no directive provided after -- in test header")
 	}
 
 	switch elements[1] {
@@ -139,19 +133,21 @@ func fillTestHeaderFromDirective(t *test.Test, directiveLine, fileName string) e
 		return processStatusCodeDirective(t, elements)
 	case "EXPECTED_COMPILATION_ERROR":
 		return processCompilationErrorDirective(t, elements)
+	case "EXPECTED_STDOUT":
+		return processStdoutDirective(t, elements)
 	default:
-		return fmt.Errorf("Unknown directive: %s\n", elements[1])
+		return fmt.Errorf("unknown directive: %s", elements[1])
 	}
 }
 
 func processTestDirective(t *test.Test, elements []string, fileName string) error {
 	if t.Name != nil {
-		return fmt.Errorf("Multiple TEST directives provided in same test header")
+		return fmt.Errorf("multiple TEST directives provided in same test header")
 	}
 
-	nameStartIdx := 2
+	nameStartIdx := directiveOpeningSymbolLen
 	if len(elements) <= nameStartIdx {
-		return fmt.Errorf("Empty test name provided in TEST directive")
+		return fmt.Errorf("empty test name provided in TEST directive")
 	}
 
 	testName := strings.Join(elements[nameStartIdx:], " ")
@@ -162,21 +158,21 @@ func processTestDirective(t *test.Test, elements []string, fileName string) erro
 
 func processStatusCodeDirective(t *test.Test, elements []string) error {
 	if t.ExitCode != nil {
-		return fmt.Errorf("Multiple EXPECTED_STATUS_CODE directives provided in same test header")
+		return fmt.Errorf("multiple EXPECTED_STATUS_CODE directives provided in same test header")
 	}
 
 	if t.CompilationError != nil {
-		return fmt.Errorf("Test directive cannot include both an EXPECTED_STATUS_CODE and EXPECTED_COMPILATION_ERROR")
+		return fmt.Errorf("test directive cannot include both an EXPECTED_STATUS_CODE and EXPECTED_COMPILATION_ERROR")
 	}
 
-	exitCodeIdx := 2
+	exitCodeIdx := directiveMinComponents
 	if len(elements) != exitCodeIdx+1 {
-		return fmt.Errorf("Invalid EXPECTED_STATUS_CODE directive")
+		return fmt.Errorf("invalid EXPECTED_STATUS_CODE directive")
 	}
 
 	exitCode, err := strconv.Atoi(elements[exitCodeIdx])
 	if err != nil {
-		return fmt.Errorf("Failed to convert EXPECTED_STATUS_CODE value into integer")
+		return fmt.Errorf("failed to convert EXPECTED_STATUS_CODE value into integer")
 	}
 
 	t.ExitCode = new(exitCode)
@@ -186,19 +182,34 @@ func processStatusCodeDirective(t *test.Test, elements []string) error {
 
 func processCompilationErrorDirective(t *test.Test, elements []string) error {
 	if t.CompilationError != nil {
-		return fmt.Errorf("Multiple EXPECTED_COMPILATION_ERROR directives in the same test header")
+		return fmt.Errorf("multiple EXPECTED_COMPILATION_ERROR directives in the same test header")
 	}
 
 	if t.ExitCode != nil {
-		return fmt.Errorf("Test directive cannot include both an EXPECTED_STATUS_CODE and EXPECTED_COMPILATION_ERROR")
+		return fmt.Errorf("test directive cannot include both an EXPECTED_STATUS_CODE and EXPECTED_COMPILATION_ERROR")
 	}
 
 	msgStartIdx := 2
 	if len(elements) <= msgStartIdx {
-		return fmt.Errorf("Provided empty name in EXPECTED_COMPILATION_ERROR directive")
+		return fmt.Errorf("provided empty name in EXPECTED_COMPILATION_ERROR directive")
 	}
 
 	t.CompilationError = new(strings.Join(elements[msgStartIdx:], " "))
+
+	return nil
+}
+
+func processStdoutDirective(t *test.Test, elements []string) error {
+	if t.StdoutOutput != nil {
+		return fmt.Errorf("multiple EXPECTED_STDOUT directives in the same test header")
+	}
+
+	msgStartIdx := 2
+	if len(elements) <= msgStartIdx {
+		return fmt.Errorf("provided empty message in EXPECTED_STDOUT directive")
+	}
+
+	t.StdoutOutput = new(strings.Join(elements[msgStartIdx:], " "))
 
 	return nil
 }

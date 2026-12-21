@@ -395,7 +395,7 @@ LLVMValueRef build_struct_access(IRState *state, const StructAccess *struct_acce
     assert(struct_def != NULL);
 
     type_def = load_type_definition(&state->type_refs, struct_def->name);
-  } else if (ident->d_type.d_kind == D_ARRAY) {
+  } else if (ident->d_type.d_kind == D_ARRAY || ident->d_type.d_kind == D_STRING) {
     type_def = load_type_definition(&state->type_refs, ARRAY_TYPE_DEFINITION_NAME);
   }
   assert(type_def != NULL);

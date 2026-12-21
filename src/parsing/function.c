@@ -10,6 +10,7 @@
 
 #define FUNCTION_STATEMENTS_LEN_ESTIMATE 10
 #define PARAMETERS_LEN_ESTIMATE 5
+#define WRITE_FUNC_NUM_PARAMETERS 3
 
 unsigned char parse_function(Function *function, ParseState *state);
 
@@ -24,6 +25,7 @@ void function_free(Function *function) {
 
 unsigned char parse_function(Function *function, ParseState *state) {
   function->param_types = NULL;
+  function->external = false;
 
   const Token *ident_tok = expect_next(T_IDENTIFIER, state);
   if (ident_tok == NULL) {

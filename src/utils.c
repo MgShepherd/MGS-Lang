@@ -5,6 +5,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+char get_escaped_char(char input_char);
+
 char *read_file(const char *path) {
   FILE *f_ptr = fopen(path, "r");
   if (f_ptr == NULL) {
@@ -57,17 +59,31 @@ char *string_slice(const char *input, size_t slice_start, size_t slice_end) {
   assert(input != NULL);
   assert(slice_start < slice_end);
 
-  char *output = malloc(slice_end - slice_start + 1);
+  size_t slice_len = slice_end - slice_start;
+  // Add one for null terminator
+  char *output = malloc(slice_len + 1);
   if (output == NULL) {
     fprintf(stderr, "Failed to allocate required space for string slice");
     return NULL;
   }
 
+  size_t current_output_idx = 0;
   for (size_t i = slice_start; i < slice_end; i++) {
-    output[i - slice_start] = input[i];
+    // TODO: Better error handling here with escape sequences which go out of bounds
+    if (input[i] == '\\' && i < slice_end - 1) {
+      output[current_output_idx++] = get_escaped_char(input[++i]);
+      continue;
+    }
+    output[current_output_idx++] = input[i];
   }
 
-  output[slice_end - slice_start] = '\0';
+  // If we hit escape characters, reduce the size of allocated string
+  if (current_output_idx < slice_len) {
+    output = realloc(output, current_output_idx + 1);
+    assert(output != NULL);
+  }
+
+  output[current_output_idx] = '\0';
   return output;
 }
 
@@ -160,4 +176,13 @@ char *join_strings(const char **strings, size_t num_strings, char separator) {
   }
 
   return joined;
+}
+
+char get_escaped_char(char input_char) {
+  switch (input_char) {
+  case 'n':
+    return '\n';
+  default:
+    return ' ';
+  }
 }

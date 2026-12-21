@@ -11,6 +11,14 @@
 #define NUM_VARIABLES_ESTIMATE 10
 #define FUNCTION_ARRAY_LEN_FACTOR 0.1
 #define USER_TYPES_ARRAY_LEN 10
+#define WRITE_FUNC_NUM_PARAMETERS 3
+
+/**
+ * build_write_function adds the external libc write function into the program
+ * so that it can be used for producing output
+ * This is temporary until we have built a bit more of a standard library
+ */
+Function build_write_function(ParseState *state);
 
 void program_init(Program *program) {
   program->identifiers.elements = NULL;
@@ -35,6 +43,8 @@ unsigned char parse_program(Program *program, const Tokens *tokens) {
   dyn_array_init(&program->functions, sizeof(Function), capacity);
   dyn_array_init(&program->type_defs, sizeof(TypeDefinition), USER_TYPES_ARRAY_LEN);
   dyn_array_init(&state.identifiers, sizeof(Identifier), NUM_VARIABLES_ESTIMATE);
+
+  dyn_array_insert(&program->functions, build_write_function(&state));
 
   while (state.idx < tokens->count) {
     // idx + 2 should contain what type of construct this is (idx should be identifer, idx+1 should be ':')
@@ -86,4 +96,48 @@ void program_free(Program *program) {
 
   dyn_array_free(&program->type_defs);
   dyn_array_free(&program->identifiers);
+}
+
+Function build_write_function(ParseState *state) {
+  Block empty_block = {.body = {.elements = NULL}};
+
+  DataType write_return = {.d_kind = D_PRIMITIVE, .d_union = {.p_type = P_I64}};
+
+  Function write_func = {
+      .name = "write",
+      .return_type = write_return,
+      .block = empty_block,
+      .external = true,
+  };
+
+  dyn_array_init(&write_func.parameters, sizeof(Field), WRITE_FUNC_NUM_PARAMETERS);
+
+  DataType fd_type = {.d_kind = D_PRIMITIVE, .d_union = {.p_type = P_I32}};
+  Identifier fd_ident = {.name = "fd", .d_type = fd_type};
+  dyn_array_insert(&state->identifiers, fd_ident);
+  Field fd = {.name = "fd", .d_type = fd_type, .ident_idx = state->identifiers.count - 1};
+  dyn_array_insert(&write_func.parameters, fd);
+
+  DataType *buf_element_type = malloc(sizeof(DataType));
+  buf_element_type->d_kind = D_PRIMITIVE;
+  buf_element_type->variable = false;
+  buf_element_type->d_union = (DataTypeUnion){.p_type = P_CHAR};
+
+  DataType buf_type = {
+      .d_kind = D_POINTER,
+      .d_union = {.ptr_type = {.element_type = buf_element_type}},
+  };
+
+  Identifier buf_ident = {.name = "buf", .d_type = buf_type};
+  dyn_array_insert(&state->identifiers, buf_ident);
+  Field buf = {.name = "buf", .d_type = buf_type, .ident_idx = state->identifiers.count - 1};
+  dyn_array_insert(&write_func.parameters, buf);
+
+  DataType count_type = {.d_kind = D_PRIMITIVE, .d_union = {.p_type = P_I64}};
+  Identifier count_ident = {.name = "count", .d_type = count_type};
+  dyn_array_insert(&state->identifiers, count_ident);
+  Field count = {.name = "count", .d_type = count_type, .ident_idx = state->identifiers.count - 1};
+  dyn_array_insert(&write_func.parameters, count);
+
+  return write_func;
 }

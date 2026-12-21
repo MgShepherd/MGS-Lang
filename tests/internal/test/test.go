@@ -14,6 +14,7 @@ type Test struct {
 	Name             *string
 	ExitCode         *int
 	CompilationError *string
+	StdoutOutput     *string
 	Body             string
 }
 
@@ -21,11 +22,11 @@ const buildPath = "./build/"
 const compilerExecName = "mgs"
 
 func (t Test) IsHeaderFilled() bool {
-	return t.Name != nil && (t.ExitCode != nil || t.CompilationError != nil)
+	return t.Name != nil && (t.ExitCode != nil || t.CompilationError != nil || t.StdoutOutput != nil)
 }
 
 func (t Test) IsHeaderEmpty() bool {
-	return t.Name == nil && t.ExitCode == nil && t.CompilationError == nil
+	return t.Name == nil && t.ExitCode == nil && t.CompilationError == nil && t.StdoutOutput == nil
 }
 
 func (t Test) String() string {
@@ -35,7 +36,7 @@ func (t Test) String() string {
 func (t Test) Run(outFile *os.File) error {
 	_, err := outFile.WriteString(t.Body)
 	if err != nil {
-		return errors.Join(errors.New("Failed to write test data to file\n"), err)
+		return errors.Join(errors.New("failed to write test data to file"), err)
 	}
 
 	compileCmd := exec.Command(fmt.Sprintf("%s%s", buildPath, compilerExecName), outFile.Name(), fmt.Sprintf("--output-folder=%s", buildPath))
@@ -45,7 +46,7 @@ func (t Test) Run(outFile *os.File) error {
 	if err := compileCmd.Run(); err != nil {
 		_, ok := err.(*exec.ExitError)
 		if !ok {
-			return errors.New("Failed to run compilation command\n")
+			return errors.New("failed to run compilation command")
 		}
 
 		if t.CompilationError != nil {
@@ -59,7 +60,7 @@ func (t Test) Run(outFile *os.File) error {
 	}
 
 	if t.CompilationError != nil {
-		return fmt.Errorf("[ERROR]:\tExpected compilation error, but code compiled successfully\n")
+		return fmt.Errorf("[ERROR]:\tExpected compilation error, but code compiled successfully")
 	}
 
 	fileNameNoExt := utils.GetFileNameWithoutExtension(outFile.Name())
@@ -67,24 +68,26 @@ func (t Test) Run(outFile *os.File) error {
 	defer os.Remove(fmt.Sprintf("%s%s", buildPath, fileNameNoExt))
 
 	runCmd := exec.Command(fmt.Sprintf("%s%s", buildPath, fileNameNoExt))
-	stderr = bytes.Buffer{}
+	stderr, stdout := bytes.Buffer{}, bytes.Buffer{}
 	runCmd.Stderr = &stderr
+	runCmd.Stdout = &stdout
 
+	returnCode := 0
 	if err := runCmd.Run(); err != nil {
 		exitErr, ok := err.(*exec.ExitError)
 		if !ok {
-			return errors.New("Failed to run executable\n")
+			return errors.New("failed to run executable")
 		}
 
-		if *t.ExitCode != exitErr.ExitCode() {
-			return fmt.Errorf("[ERROR]:\tExpected program exit code %d, but got %d\n", *t.ExitCode, exitErr.ExitCode())
-		}
-
-		return nil
+		returnCode = exitErr.ExitCode()
 	}
 
-	if *t.ExitCode != 0 {
-		return fmt.Errorf("[ERROR]:\tExpected program to exit with code: %d, but got 0\n", *t.ExitCode)
+	if t.StdoutOutput != nil && !strings.Contains(stdout.String(), *t.StdoutOutput) {
+		return fmt.Errorf("[ERROR]:\tExpected program to include output %s, but output was: %s", *t.StdoutOutput, stdout.String())
+	}
+
+	if t.ExitCode != nil && returnCode != *t.ExitCode {
+		return fmt.Errorf("[ERROR]:\tExpected program to exit with code: %d, but got %d", *t.ExitCode, returnCode)
 	}
 
 	return nil

@@ -191,6 +191,7 @@ unsigned char analyse_struct_access(SemaState *state, StructAccess *struct_acces
     struct_access->variable = ident->d_type.variable;
     return 0;
   case D_ARRAY:
+  case D_STRING:
     return analyse_array_length_access(struct_access, expr_type, ident);
   case D_POINTER:
     const PointerType *ptr_type = &ident->d_type.d_union.ptr_type;

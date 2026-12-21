@@ -96,6 +96,9 @@ unsigned char analyse_parameters(SemaState *state, Fields *parameters) {
     if (param->d_type.d_kind == D_ARRAY) {
       param->d_type.d_union.a_type.length = -1;
       ident->d_type.d_union.a_type.length = -1;
+    } else if (param->d_type.d_kind == D_STRING) {
+      param->d_type.d_union.str_type.length = -1;
+      ident->d_type.d_union.str_type.length = -1;
     }
   }
   return 0;

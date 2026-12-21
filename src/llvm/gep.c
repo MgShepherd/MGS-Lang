@@ -1,7 +1,8 @@
-#include "llvm/gep.h"
 #include "parsing/type.h"
+#include "llvm/gep.h"
 
 #include "llvm-c/Core.h"
+#include "llvm-c/Types.h"
 #include "llvm/type_definition.h"
 #include "llvm/utils.h"
 #include <assert.h>
@@ -52,13 +53,25 @@ LLVMValueRef get_array_element_ptr(IRState *state, const IdentifierKey *ident_ke
   LLVMValueRef array_indices[] = {LLVMConstInt(index_type, indices[0], false)};
 
   const Identifier *ident = load_identifier(&state->program->identifiers, ident_key);
-  const ArrayType *array_type = &ident->d_type.d_union.a_type;
+
+  LLVMTypeRef array_element_type;
+  int64_t length;
+  if (ident->d_type.d_kind == D_ARRAY) {
+    const ArrayType *arr_type = &ident->d_type.d_union.a_type;
+    array_element_type = get_type(state, arr_type->element_type);
+    length = arr_type->length;
+  } else if (ident->d_type.d_kind == D_STRING) {
+    array_element_type = LLVMInt8TypeInContext(state->context);
+    length = ident->d_type.d_union.str_type.length;
+  } else {
+    assert(false);
+  }
+
   // When length is -1, means the length is not known at compile time and we should add a runtime check on the length
-  if (array_type->length == -1) {
+  if (length == -1) {
     build_array_length_check(state, ident_key, type_def, array_indices[0]);
   }
 
-  const LLVMTypeRef array_element_type = get_type(state, ident->d_type.d_union.a_type.element_type);
   return LLVMBuildGEP2(state->builder, array_element_type, array_data, array_indices, num_indices, "access_array");
 }
 

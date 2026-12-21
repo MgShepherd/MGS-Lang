@@ -15,11 +15,10 @@ unsigned char get_next_token(Token *tok, const char *input, size_t *i);
 unsigned char process_next_token(Token *token, const char *input, size_t input_len, size_t *idx);
 unsigned char process_word_token(Token *token, const char *input, size_t input_len, size_t *idx);
 unsigned char process_character_token(Token *token, const char *input, size_t input_len, size_t *idx);
+unsigned char process_string_token(Token *token, const char *input, size_t input_len, size_t *idx);
 unsigned char process_number_token(Token *token, const char *input, size_t input_len, size_t *idx);
 unsigned char process_symbol_token(Token *token, const char *input, size_t input_len, size_t *idx);
 void process_comment(const char *input, size_t input_len, size_t *idx);
-
-unsigned char process_string_token(Tokens *tokens, const char *input, size_t input_len, size_t *idx);
 
 #define X(N)                                                                                                           \
   case N:                                                                                                              \
@@ -72,15 +71,6 @@ unsigned char lexer_process_tokens(Tokens *tokens, const char *data) {
       continue;
     }
 
-    // Process strings as an array of character tokens
-    if (data[idx] == '"') {
-      if (process_string_token(tokens, data, data_len, &idx) != 0) {
-        fprintf(stderr, "Failed to process string token starting from: %c\n", data[idx]);
-        return 1;
-      }
-      continue;
-    }
-
     Token tok;
     if (process_next_token(&tok, data, data_len, &idx) != 0) {
       fprintf(stderr, "Failed to process token starting from: %c\n", data[idx]);
@@ -111,6 +101,10 @@ unsigned char process_next_token(Token *token, const char *input, size_t input_l
 
   if (input[*idx] == '\'') {
     return process_character_token(token, input, input_len, idx);
+  }
+
+  if (input[*idx] == '"') {
+    return process_string_token(token, input, input_len, idx);
   }
 
   return process_symbol_token(token, input, input_len, idx);
@@ -194,47 +188,23 @@ unsigned char process_character_token(Token *token, const char *input, size_t in
   return 0;
 }
 
-unsigned char process_string_token(Tokens *tokens, const char *input, size_t input_len, size_t *idx) {
+unsigned char process_string_token(Token *token, const char *input, size_t input_len, size_t *idx) {
   assert(input[*idx] == '"');
   *idx += 1;
-
-  // Strings get processed as char arrays - so need to add leading and trailing square brackets to parse properly
-  Token left_square_tok = {.t_type = T_LEFT_SQUARE, .item = NULL};
-  dyn_array_insert(tokens, left_square_tok);
-
-  bool first_item = true;
+  const size_t string_start = *idx;
   while (*idx < input_len && input[*idx] != '"') {
-    if (!first_item) {
-      Token comma_tok = {.t_type = T_COMMA, .item = NULL};
-      dyn_array_insert(tokens, comma_tok);
-    } else {
-      first_item = false;
-    }
-
-    if (!isascii(input[*idx])) {
-      return 1;
-    }
-
-    // TODO: We currently allocate each character individually - could we group allocations here?
-    char *char_item = malloc(sizeof(char) * 2);
-    assert(char_item != NULL);
-    char_item[0] = input[*idx];
-    char_item[1] = '\0';
-
-    Token character_tok = {.t_type = T_CHARACTER_LIT, .item = char_item};
-    dyn_array_insert(tokens, character_tok);
-
-    *idx += 1;
+    (*idx)++;
   }
 
-  if (input[*idx] != '"') {
+  if (*idx >= input_len) {
     return 1;
   }
 
-  *idx += 1;
+  token->item = string_slice(input, string_start, *idx);
+  assert(token->item != NULL);
+  token->t_type = T_STRING_LIT;
 
-  Token right_square_tok = {.t_type = T_RIGHT_SQUARE, .item = NULL};
-  dyn_array_insert(tokens, right_square_tok);
+  (*idx)++;
 
   return 0;
 }

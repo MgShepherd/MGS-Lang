@@ -1,3 +1,4 @@
+#include "parsing/data_type.h"
 #include "parsing/expression.h"
 #include "parsing/type.h"
 #include "llvm-c/Core.h"
@@ -8,6 +9,7 @@
 #include "llvm/utils.h"
 #include <assert.h>
 #include <stdio.h>
+#include <string.h>
 
 #define EIGHT_BITS_IN_BYTES 1
 #define SIXTEEN_BITS_IN_BYTES 2
@@ -29,6 +31,7 @@ LLVMValueRef build_primitive_literal(const IRState *state, const PrimitiveLitera
 LLVMValueRef build_struct_literal(IRState *state, const StructLiteral *struct_lit, bool store, bool is_comptime);
 LLVMValueRef build_struct_access(IRState *state, const StructAccess *struct_access, bool store);
 LLVMValueRef build_array_literal(IRState *state, const ArrayLiteral *array_lit, bool store, bool is_comptime);
+LLVMValueRef build_string_literal(IRState *state, const StringLiteral *string_lit, bool store);
 LLVMValueRef build_array_access(IRState *state, const ArrayAccess *array_access, bool store);
 
 void build_comptime_array_literal(IRState *state, const ArrayLiteral *array_lit, LLVMTypeRef array_type,
@@ -77,12 +80,14 @@ LLVMValueRef build_terminal_expr(IRState *state, const TerminalExpr *term, const
   case TERM_ARRAY_LITERAL:
     result = build_array_literal(state, &term->item.t_union.array_literal, store, is_comptime);
     break;
-
   case TERM_ARRAY_ACCESS:
     result = build_array_access(state, &term->item.t_union.array_access, store);
     break;
   case TERM_STRUCT_ACCESS:
     result = build_struct_access(state, &term->item.t_union.struct_access, store);
+    break;
+  case TERM_STRING_LITERAL:
+    result = build_string_literal(state, &term->item.t_union.string_literal, store);
     break;
   default:
     assert(false);
@@ -313,6 +318,54 @@ LLVMValueRef build_array_literal(IRState *state, const ArrayLiteral *array_lit, 
   }
 
   return LLVMBuildLoad2(state->builder, array_struct_type, ptr, "load_array");
+}
+
+LLVMValueRef build_string_literal(IRState *state, const StringLiteral *string_lit, bool store) {
+  assert(string_lit->str != NULL && string_lit->d_type != NULL);
+  const size_t str_len = strlen(string_lit->str);
+
+  // TODO: Most of this array setup logic is the same as what we have in build_array_literal - can we combine?
+  // Convert the string into an array of characters as part of the LLVM representation
+  const LLVMTypeRef array_struct_type = get_type(state, string_lit->d_type);
+  const LLVMTypeRef element_type = LLVMInt8TypeInContext(state->context);
+  const LLVMTypeRef array_elements_type = LLVMArrayType2(element_type, str_len);
+  const LLVMValueRef num_elements = LLVMConstInt(LLVMInt32TypeInContext(state->context), str_len, false);
+
+  const TypeDefinitionRef *type_def = load_type_definition(&state->type_refs, ARRAY_TYPE_DEFINITION_NAME);
+  assert(type_def->num_fields == NUM_ARRAY_TYPE_DEF_FIELDS);
+
+  LLVMValueRef ptr = LLVMBuildAlloca(state->builder, array_struct_type, "alloc_str_array_struct");
+
+  LLVMValueRef array_len_field =
+      LLVMBuildStructGEP2(state->builder, array_struct_type, ptr, ARRAY_LENGTH_FIELD_IDX, "str_array_len_field");
+  LLVMBuildStore(state->builder, num_elements, array_len_field);
+
+  LLVMValueRef array_ptr_field =
+      LLVMBuildStructGEP2(state->builder, array_struct_type, ptr, ARRAY_ELEMENTS_FIELD_IDX, "str_array_ptr_field");
+  LLVMValueRef array_data = LLVMBuildAlloca(state->builder, array_elements_type, "str_array_elements");
+
+  LLVMValueRef char_values[str_len];
+  for (size_t i = 0; i < str_len; i++) {
+    char_values[i] = LLVMConstInt(element_type, string_lit->str[i], false);
+  }
+
+  LLVMValueRef global = LLVMAddGlobal(state->module, array_elements_type, "global_str_array");
+  LLVMValueRef global_array_data = LLVMConstArray2(element_type, char_values, str_len);
+  LLVMSetGlobalConstant(global, true);
+  LLVMSetInitializer(global, global_array_data);
+  LLVMValueRef mem_size = LLVMConstInt(LLVMInt32TypeInContext(state->context), EIGHT_BITS_IN_BYTES * str_len, false);
+
+  LLVMBuildMemCpy(state->builder, array_data, 0, global, 0, mem_size);
+
+  LLVMBuildStore(state->builder, array_data, array_ptr_field);
+
+  if (store) {
+    return ptr;
+  }
+
+  return LLVMBuildLoad2(state->builder, array_struct_type, ptr, "load_str_array");
+
+  return 0;
 }
 
 LLVMValueRef build_array_access(IRState *state, const ArrayAccess *array_access, bool store) {

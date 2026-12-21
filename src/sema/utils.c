@@ -89,9 +89,7 @@ char *numeric_tok_to_str(const Token *tok, bool is_negative) {
 bool is_void_type(const DataType *d_type) {
   if (d_type->d_kind == D_PRIMITIVE) {
     return d_type->d_union.p_type == P_VOID;
-  } else if (d_type->d_kind == D_STRUCT || d_type->d_kind == D_ARRAY || d_type->d_kind == D_POINTER) {
-    return false;
   }
 
-  assert(false);
+  return false;
 }

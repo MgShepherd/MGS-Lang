@@ -50,6 +50,7 @@
   X(TERM_STRUCT_LITERAL)                                                                                               \
   X(TERM_STRUCT_ACCESS)                                                                                                \
   X(TERM_ARRAY_LITERAL)                                                                                                \
+  X(TERM_STRING_LITERAL)                                                                                               \
   X(TERM_ARRAY_ACCESS)                                                                                                 \
   X(TERM_FUNC_CALL)
 
@@ -63,6 +64,7 @@
   X(D_STRUCT)                                                                                                          \
   X(D_ARRAY)                                                                                                           \
   X(D_POINTER)                                                                                                         \
+  X(D_STRING)                                                                                                          \
   X(D_PRIMITIVE)
 
 #define ASSIGNMENT_TYPES                                                                                               \
@@ -133,10 +135,15 @@ typedef struct {
 } PointerType;
 
 typedef struct {
+  int64_t length;
+} StringType;
+
+typedef struct {
   PrimitiveType p_type;
   StructType s_type;
   ArrayType a_type;
   PointerType ptr_type;
+  StringType str_type;
 } DataTypeUnion;
 
 struct DataType {
@@ -220,12 +227,19 @@ typedef struct {
 } ArrayLiteral;
 
 typedef struct {
+  const char *str;
+  // d_type will be populated as part of semantic analysis
+  const DataType *d_type;
+} StringLiteral;
+
+typedef struct {
   PrimitiveLiteral primitive_literal;
   IdentifierKey ident_key;
   FunctionCall func_call;
   StructLiteral struct_literal;
   StructAccess struct_access;
   ArrayLiteral array_literal;
+  StringLiteral string_literal;
   ArrayAccess array_access;
 } TerminalUnion;
 

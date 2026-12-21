@@ -121,7 +121,7 @@ main: func() -> char {
 }
 
 -- TEST Attempting to access a string element out of bounds
--- EXPECTED_COMPILATION_ERROR Array index 20 out of bounds for length 11
+-- EXPECTED_COMPILATION_ERROR Array index 20 out of bounds for string length 11
 main: func() -> u8 {
 	my_string: string = "Hello World";
 	my_char: char = my_string[20];
@@ -141,5 +141,12 @@ main: func() -> u8 {
 main: func() -> u8 {
 	my_string: string = "Hello World";
 	my_string[10] = 'a';
+	return 0;
+}
+
+-- TEST Attempting to assign a string to a char array
+-- EXPECTED_COMPILATION_ERROR Attempted to use array literal in non-array type
+main: func() -> u8 {
+	my_string: string = ['a', 'b', 'c', 'd'];
 	return 0;
 }

@@ -1,7 +1,7 @@
-#include "sema/expression.h"
 #include "lexer.h"
 #include "parsing/data_type.h"
 #include "parsing/type.h"
+#include "sema/expression.h"
 #include "sema/terminal.h"
 #include "sema/utils.h"
 #include <assert.h>
@@ -73,6 +73,8 @@ unsigned char analyse_term_expression(SemaState *state, TerminalExpr *term, cons
     return analyse_array_literal(state, &term->item.t_union.array_literal, expr_type);
   case TERM_ARRAY_ACCESS:
     return analyse_array_access(state, &term->item.t_union.array_access, expr_type);
+  case TERM_STRING_LITERAL:
+    return analyse_string_literal(state, &term->item.t_union.string_literal, expr_type);
   default:
     assert(false);
   }
@@ -198,6 +200,7 @@ bool is_comptime(const Expression *expr) {
   const TerminalExpr *term = &expr->e_union.term;
   switch (term->item.t_type) {
   case TERM_PRIMITIVE_LITERAL:
+  case TERM_STRING_LITERAL:
     return true;
   case TERM_FUNC_CALL:
   case TERM_IDENTIFIER:

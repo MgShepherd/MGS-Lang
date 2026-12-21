@@ -79,7 +79,7 @@ unsigned char analyse_func(SemaState *state, Function *func) {
     return 1;
   }
 
-  if (analyse_block(state, &func->block, &func->return_type) != 0) {
+  if (!func->external && analyse_block(state, &func->block, &func->return_type) != 0) {
     return 1;
   }
 

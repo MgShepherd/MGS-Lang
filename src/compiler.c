@@ -30,7 +30,7 @@ unsigned char compile_files_to_modules(Module *modules, char **file_paths, size_
     }
 
     // TODO: Now that tokens are part of the module itself, they may not need to be passed as a separate parameter here
-    if (parse_module(&modules[i], &modules[i].tokens) != 0) {
+    if (parse_module(&modules[i]) != 0) {
       fprintf(stderr, "Failed to convert processed tokens into a module\n");
       free(file_data);
       return 1;

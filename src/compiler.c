@@ -11,6 +11,8 @@
 #define BUILD_FOLDER "build/"
 #define OBJ_EXTENSION ".o"
 
+unsigned char objs_to_executable(char **input_files, size_t num_files, const char *output_file);
+
 unsigned char compile_file_to_object_file(const char *file_path, const char *object_file_path, bool llvm_debug) {
   unsigned char response_code = 0;
   char *file_name = NULL;
@@ -22,6 +24,13 @@ unsigned char compile_file_to_object_file(const char *file_path, const char *obj
   char *file_data = read_file(file_path);
   if (file_data == NULL) {
     fprintf(stderr, "Failed to read file %s\n", file_path);
+    response_code = 1;
+    goto cleanup;
+  }
+
+  file_name = file_name_from_path(file_path);
+  if (file_name == NULL) {
+    fprintf(stderr, "Failed to extract file name from input file path\n");
     response_code = 1;
     goto cleanup;
   }
@@ -44,7 +53,7 @@ unsigned char compile_file_to_object_file(const char *file_path, const char *obj
     goto cleanup;
   }
 
-  if (module_to_object_file(&module, object_file_path, llvm_debug) != 0) {
+  if (module_to_object_file(&module, file_name, object_file_path, llvm_debug) != 0) {
     fprintf(stderr, "Failed to build LLVM IR from module AST\n");
     response_code = 1;
     goto cleanup;
@@ -83,24 +92,53 @@ char *build_object_file_path(const char *input_path) {
   return obj_file_path;
 }
 
-unsigned char build_exe_from_object_files(const char *obj_file_path, const char *output_folder,
+unsigned char build_exe_from_object_files(char **obj_file_paths, size_t num_files, const char *output_folder,
                                           const char *exe_file_name) {
-  const size_t exe_file_len = strlen(output_folder) + strlen(exe_file_name) + 1;
+  const size_t exe_file_len = strlen(output_folder) + strlen(exe_file_name) + strlen("/") + 1;
   char *exe_file_path = malloc(exe_file_len * sizeof(char));
   assert(exe_file_path != NULL);
 
-  if (snprintf(exe_file_path, exe_file_len, "%s%s", output_folder, exe_file_name) < 0) {
+  if (snprintf(exe_file_path, exe_file_len, "%s/%s", output_folder, exe_file_name) < 0) {
     fprintf(stderr, "Failed to write executable file path to string\n");
     free(exe_file_path);
     return 1;
   }
 
-  if (obj_to_executable(obj_file_path, exe_file_path) != 0) {
-    fprintf(stderr, "Failed to generate native executable from obj\n");
+  if (objs_to_executable(obj_file_paths, num_files, exe_file_path) != 0) {
+    fprintf(stderr, "Failed to generate native executable from obj files\n");
     free(exe_file_path);
     return 1;
   }
 
   free(exe_file_path);
+  return 0;
+}
+
+unsigned char objs_to_executable(char **input_files, size_t num_files, const char *output_file) {
+  size_t cmd_len = strlen("clang ") + strlen(" -o ") + strlen(output_file);
+  for (size_t i = 0; i < num_files; i++) {
+    // +1 to account for spaces - trailing +1 will cover the null terminator as well
+    cmd_len += strlen(input_files[i]) + 1;
+  }
+
+  char *command = malloc(cmd_len * sizeof(char));
+  assert(command != NULL);
+
+  assert(sprintf(command, "clang ") > 0);
+  for (size_t i = 0; i < num_files; i++) {
+    strcat(command, input_files[i]);
+    strcat(command, " ");
+  }
+
+  strcat(command, "-o ");
+  strcat(command, output_file);
+
+  if (system(command) != 0) {
+    fprintf(stderr, "Failed to generate executable from object file\n");
+    free(command);
+    return 1;
+  }
+
+  free(command);
   return 0;
 }

@@ -2,9 +2,12 @@
 #include "compiler.h"
 #include "utils.h"
 
+#include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+void free_file_paths(char **file_paths, size_t num_files);
 
 int main(int argc, char **argv) {
   CmdArgs args;
@@ -18,31 +21,43 @@ int main(int argc, char **argv) {
     return 1;
   }
 
-  char *object_file_path = build_object_file_path(args.filepath);
-  if (object_file_path == NULL) {
+  char *object_file_paths[args.num_files];
+  for (size_t i = 0; i < args.num_files; i++) {
+    object_file_paths[i] = NULL;
+  }
+
+  // TODO: Checking that exactly one module has a main function defined
+  for (size_t i = 0; i < args.num_files; i++) {
+    object_file_paths[i] = build_object_file_path(args.file_paths[i]);
+    if (object_file_paths[i] == NULL) {
+      return 1;
+    }
+
+    if (compile_file_to_object_file(args.file_paths[i], object_file_paths[i], args.llvm_debug) != 0) {
+      cmd_args_free(&args);
+      free_file_paths(object_file_paths, args.num_files);
+      return 1;
+    }
+  }
+
+  char *file_name = file_name_from_path(args.file_paths[0]);
+  assert(file_name != NULL);
+
+  if (build_exe_from_object_files(object_file_paths, args.num_files, args.output_folder, file_name) != 0) {
+    cmd_args_free(&args);
+    free_file_paths(object_file_paths, args.num_files);
     return 1;
   }
 
-  char *file_name = file_name_from_path(object_file_path);
-  if (file_name == NULL) {
-    fprintf(stderr, "Failed to extract file name from path\n");
-    free(object_file_path);
-    return 1;
-  }
-
-  if (compile_file_to_object_file(args.filepath, object_file_path, args.llvm_debug) != 0) {
-    free(object_file_path);
-    free(file_name);
-    return 1;
-  }
-
-  if (build_exe_from_object_files(object_file_path, args.output_folder, file_name) != 0) {
-    free(object_file_path);
-    free(file_name);
-    return 1;
-  }
-
-  free(file_name);
-  free(object_file_path);
+  free_file_paths(object_file_paths, args.num_files);
+  cmd_args_free(&args);
   return 0;
+}
+
+void free_file_paths(char **file_paths, size_t num_files) {
+  for (size_t i = 0; i < num_files; i++) {
+    if (file_paths[i] != NULL) {
+      free(file_paths[i]);
+    }
+  }
 }

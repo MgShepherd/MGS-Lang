@@ -24,7 +24,7 @@
 #define ARRAY_REALLOC_FACTOR 2
 #define EXTERNAL_FUNCS_LEN_ESTIMATE 1
 
-unsigned char init_ir_state(IRState *state, const Program *program);
+unsigned char init_ir_state(IRState *state, const Module *module);
 
 unsigned char build_function(IRState *state, Function *func);
 
@@ -41,20 +41,20 @@ unsigned char generate_object_file(const IRState *state, const char *file_name);
 
 void dispose_ir_state(IRState *state);
 
-unsigned char program_to_object_file(const Program *program, const char *file_name, bool llvm_debug) {
-  assert(program != NULL);
+unsigned char module_to_object_file(const Module *module, const char *file_name, bool llvm_debug) {
+  assert(module != NULL);
 
   IRState state;
-  if (init_ir_state(&state, program) != 0) {
+  if (init_ir_state(&state, module) != 0) {
     fprintf(stderr, "Failed to initialise IR state\n");
     return 1;
   }
 
-  for (size_t i = 0; i < program->type_defs.count; i++) {
-    build_type_definition(&state, &program->type_defs.elements[i]);
+  for (size_t i = 0; i < module->type_defs.count; i++) {
+    build_type_definition(&state, &module->type_defs.elements[i]);
   }
 
-  if (program->requires_array_type) {
+  if (module->requires_array_type) {
     build_array_type_definition(&state);
   }
 
@@ -62,7 +62,7 @@ unsigned char program_to_object_file(const Program *program, const char *file_na
   LLVMTypeRef *param_types = malloc(sizeof(LLVMTypeRef) * 1);
   param_types[0] = LLVMInt32TypeInContext(state.context);
   LLVMTypeRef exit_type = LLVMFunctionType(LLVMVoidTypeInContext(state.context), param_types, 1, false);
-  LLVMValueRef func_ptr = LLVMAddFunction(state.module, "exit", exit_type);
+  LLVMValueRef func_ptr = LLVMAddFunction(state.llvm_module, "exit", exit_type);
   const Function exit_func = {
       .param_types = param_types,
       .ptr = func_ptr,
@@ -71,19 +71,19 @@ unsigned char program_to_object_file(const Program *program, const char *file_na
   };
   dyn_array_insert(&state.external_funcs, exit_func);
 
-  for (size_t i = 0; i < program->functions.count; i++) {
-    if (build_function(&state, &program->functions.elements[i]) != 0) {
+  for (size_t i = 0; i < module->functions.count; i++) {
+    if (build_function(&state, &module->functions.elements[i]) != 0) {
       dispose_ir_state(&state);
       return 1;
     }
   }
 
   if (llvm_debug) {
-    fprintf(stdout, "%s\n", LLVMPrintModuleToString(state.module));
+    fprintf(stdout, "%s\n", LLVMPrintModuleToString(state.llvm_module));
   }
 
   char *message;
-  if (LLVMVerifyModule(state.module, LLVMReturnStatusAction, &message) != 0) {
+  if (LLVMVerifyModule(state.llvm_module, LLVMReturnStatusAction, &message) != 0) {
     fprintf(stderr, "Failed to build function due to: %s\n", message);
     LLVMDisposeMessage(message);
     dispose_ir_state(&state);
@@ -100,15 +100,15 @@ unsigned char program_to_object_file(const Program *program, const char *file_na
   return 0;
 }
 
-unsigned char init_ir_state(IRState *state, const Program *program) {
+unsigned char init_ir_state(IRState *state, const Module *module) {
   dyn_array_init(&state->type_refs, sizeof(TypeDefinitionRef), TYPE_DEFINITIONS_LEN_ESTIMATE);
   dyn_array_init(&state->external_funcs, sizeof(Function), EXTERNAL_FUNCS_LEN_ESTIMATE);
 
-  // TODO: This creation logic will need updating when supporting multiple source files
   state->context = LLVMContextCreate();
-  state->module = LLVMModuleCreateWithNameInContext(MODULE_NAME, state->context);
+  state->llvm_module = LLVMModuleCreateWithNameInContext(MODULE_NAME, state->context);
   state->builder = LLVMCreateBuilderInContext(state->context);
-  state->program = program;
+
+  state->module = module;
 
   return 0;
 }
@@ -123,7 +123,7 @@ unsigned char build_function(IRState *state, Function *func) {
     func->param_types[i] = get_type(state, &func->parameters.elements[i].d_type);
   }
   func->func_type = LLVMFunctionType(return_type, func->param_types, func->parameters.count, false);
-  func->ptr = LLVMAddFunction(state->module, func->name, func->func_type);
+  func->ptr = LLVMAddFunction(state->llvm_module, func->name, func->func_type);
 
   if (!func->external) {
     LLVMBasicBlockRef block = LLVMAppendBasicBlockInContext(state->context, func->ptr, func->name);
@@ -135,7 +135,7 @@ unsigned char build_function(IRState *state, Function *func) {
 
       for (size_t i = 0; i < func->parameters.count; i++) {
         const Field *param = &func->parameters.elements[i];
-        Identifier *ident = &state->program->identifiers.elements[param->ident_idx];
+        Identifier *ident = &state->module->identifiers.elements[param->ident_idx];
         ident->ptr = LLVMBuildAlloca(state->builder, func->param_types[i], ident->name);
         assert(ident->ptr != NULL);
         LLVMBuildStore(state->builder, params[i], ident->ptr);
@@ -216,7 +216,7 @@ unsigned char build_declaration_statement(IRState *state, const DeclarationState
 
   const LLVMTypeRef statement_type = get_type(state, &dec->d_type);
   assert(statement_type != NULL);
-  Identifier *ident = &state->program->identifiers.elements[dec->ident_idx];
+  Identifier *ident = &state->module->identifiers.elements[dec->ident_idx];
   ident->ptr = build_expression(state, &dec->expr, statement_type, true);
 
   return 0;
@@ -229,7 +229,7 @@ void build_assignment_statement(IRState *state, const AssignmentStatement *assig
   LLVMValueRef out_ptr;
   switch (assign->a_output.a_type) {
   case A_IDENTIFIER:
-    const Identifier *ident = load_identifier(&state->program->identifiers, &assign->a_output.a_union.ident_key);
+    const Identifier *ident = load_identifier(&state->module->identifiers, &assign->a_output.a_union.ident_key);
     out_ptr = ident->ptr;
     break;
   case A_STRUCT_FIELD:
@@ -245,7 +245,7 @@ void build_assignment_statement(IRState *state, const AssignmentStatement *assig
     const PointerDereference *pointer_deref = &assign->a_output.a_union.pointer_deref;
     assert(pointer_deref->element->a_type == A_IDENTIFIER);
     const Identifier *element_ident =
-        load_identifier(&state->program->identifiers, &pointer_deref->element->a_union.ident_key);
+        load_identifier(&state->module->identifiers, &pointer_deref->element->a_union.ident_key);
     LLVMTypeRef pointer_type = LLVMPointerType(statement_type, 0);
     out_ptr = LLVMBuildLoad2(state->builder, pointer_type, element_ident->ptr, "get_pointer");
     break;
@@ -339,10 +339,10 @@ unsigned char generate_object_file(const IRState *state, const char *file_name) 
   LLVMTargetMachineRef target_machine = LLVMCreateTargetMachine(
       target, target_triple, "generic", "", LLVMCodeGenLevelDefault, LLVMRelocDefault, LLVMCodeModelDefault);
   LLVMTargetDataRef target_data = LLVMCreateTargetDataLayout(target_machine);
-  LLVMSetModuleDataLayout(state->module, target_data);
+  LLVMSetModuleDataLayout(state->llvm_module, target_data);
 
   unsigned char status = 0;
-  if (LLVMTargetMachineEmitToFile(target_machine, state->module, file_name, LLVMObjectFile, &error_message) != 0) {
+  if (LLVMTargetMachineEmitToFile(target_machine, state->llvm_module, file_name, LLVMObjectFile, &error_message) != 0) {
     fprintf(stderr, "Failed to generate object file for machine, error: %s\n", error_message);
     LLVMDisposeMessage(error_message);
     status = 1;
@@ -365,6 +365,6 @@ void dispose_ir_state(IRState *state) {
   dyn_array_free(&state->type_refs);
 
   LLVMDisposeBuilder(state->builder);
-  LLVMDisposeModule(state->module);
+  LLVMDisposeModule(state->llvm_module);
   LLVMContextDispose(state->context);
 }

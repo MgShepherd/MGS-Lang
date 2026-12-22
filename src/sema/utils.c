@@ -7,8 +7,8 @@
 #include <string.h>
 
 const Identifier *get_identifier(const SemaState *state, const char *name) {
-  for (size_t i = 0; i < state->program->identifiers.count; i++) {
-    Identifier *current = &state->program->identifiers.elements[i];
+  for (size_t i = 0; i < state->module->identifiers.count; i++) {
+    Identifier *current = &state->module->identifiers.elements[i];
     if (strcmp(current->name, name) != 0) {
       continue;
     }

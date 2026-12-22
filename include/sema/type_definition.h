@@ -2,7 +2,7 @@
 #define _SEMA_TYPE_DEFINITION_H_
 
 #include "parsing/type.h"
-#include "sema/program.h"
+#include "sema/module.h"
 
 unsigned char analyse_type_definition(SemaState *state, TypeDefinition *type_def);
 

@@ -221,7 +221,7 @@ LLVMValueRef build_primitive_literal(const IRState *state, const PrimitiveLitera
 
 LLVMValueRef build_identifier(const IRState *state, const IdentifierKey *ident_key, const LLVMTypeRef d_type,
                               bool store) {
-  const Identifier *ident = load_identifier(&state->program->identifiers, ident_key);
+  const Identifier *ident = load_identifier(&state->module->identifiers, ident_key);
   assert(ident != NULL && ident->ptr != NULL);
 
   const LLVMValueRef loaded = LLVMBuildLoad2(state->builder, d_type, ident->ptr, ident->name);
@@ -349,7 +349,7 @@ LLVMValueRef build_string_literal(IRState *state, const StringLiteral *string_li
     char_values[i] = LLVMConstInt(element_type, string_lit->str[i], false);
   }
 
-  LLVMValueRef global = LLVMAddGlobal(state->module, array_elements_type, "global_str_array");
+  LLVMValueRef global = LLVMAddGlobal(state->llvm_module, array_elements_type, "global_str_array");
   LLVMValueRef global_array_data = LLVMConstArray2(element_type, char_values, str_len);
   LLVMSetGlobalConstant(global, true);
   LLVMSetInitializer(global, global_array_data);
@@ -386,7 +386,7 @@ LLVMValueRef build_array_access(IRState *state, const ArrayAccess *array_access,
 }
 
 LLVMValueRef build_struct_access(IRState *state, const StructAccess *struct_access, bool store) {
-  const Identifier *ident = load_identifier(&state->program->identifiers, &struct_access->ident_key);
+  const Identifier *ident = load_identifier(&state->module->identifiers, &struct_access->ident_key);
 
   const TypeDefinitionRef *type_def = NULL;
   if (ident->d_type.d_kind == D_STRUCT || ident->d_type.d_kind == D_POINTER) {
@@ -422,7 +422,7 @@ void build_comptime_array_literal(IRState *state, const ArrayLiteral *array_lit,
   for (size_t i = 0; i < array_lit->items.count; i++) {
     values[i] = build_expression(state, &array_lit->items.elements[i], element_type, false);
   }
-  LLVMValueRef global = LLVMAddGlobal(state->module, array_type, "global_array");
+  LLVMValueRef global = LLVMAddGlobal(state->llvm_module, array_type, "global_array");
   LLVMValueRef array_data = LLVMConstArray2(element_type, values, array_lit->items.count);
   LLVMSetGlobalConstant(global, true);
   LLVMSetInitializer(global, array_data);
@@ -447,7 +447,7 @@ void build_non_comptime_array_literal(IRState *state, const ArrayLiteral *array_
 
 void build_comptime_struct_literal(IRState *state, const StructLiteral *struct_lit, LLVMTypeRef struct_type,
                                    const TypeDefinitionRef *type_def, LLVMValueRef out_ptr) {
-  LLVMValueRef global = LLVMAddGlobal(state->module, struct_type, "global_struct");
+  LLVMValueRef global = LLVMAddGlobal(state->llvm_module, struct_type, "global_struct");
   LLVMSetGlobalConstant(global, true);
 
   LLVMValueRef field_values[struct_lit->field_assignments.count];
@@ -510,7 +510,7 @@ LLVMValueRef build_reference(IRState *state, const UnaryExpr *unary, const LLVMT
 
   switch (unary->term.item.t_type) {
   case TERM_IDENTIFIER:
-    const Identifier *ident = load_identifier(&state->program->identifiers, &unary->term.item.t_union.ident_key);
+    const Identifier *ident = load_identifier(&state->module->identifiers, &unary->term.item.t_union.ident_key);
     assert(ident->ptr != NULL);
     access_ptr = ident->ptr;
     break;
@@ -540,7 +540,7 @@ LLVMValueRef build_reference(IRState *state, const UnaryExpr *unary, const LLVMT
 LLVMValueRef build_dereference(IRState *state, const UnaryExpr *unary, const LLVMTypeRef d_type, bool store) {
   assert(unary->term.item.t_type == TERM_IDENTIFIER);
 
-  const Identifier *ident = load_identifier(&state->program->identifiers, &unary->term.item.t_union.ident_key);
+  const Identifier *ident = load_identifier(&state->module->identifiers, &unary->term.item.t_union.ident_key);
   assert(ident->ptr != NULL || ident->d_type.d_kind == D_POINTER);
 
   LLVMTypeRef element_type = get_type(state, ident->d_type.d_union.ptr_type.element_type);

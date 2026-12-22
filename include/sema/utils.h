@@ -1,7 +1,7 @@
 #ifndef _SEMA_UTILS_H_
 #define _SEMA_UTILS_H_
 
-#include "sema/program.h"
+#include "sema/module.h"
 
 #define number_in_range(val, min, max) (val >= min && val <= max)
 

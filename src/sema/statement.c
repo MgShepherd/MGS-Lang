@@ -79,7 +79,7 @@ unsigned char analyse_dec_statement(SemaState *state, DeclarationStatement *dec)
     return result;
   }
 
-  Identifier *ident = &state->program->identifiers.elements[dec->ident_idx];
+  Identifier *ident = &state->module->identifiers.elements[dec->ident_idx];
   if (get_identifier(state, ident->name) != NULL) {
     fprintf(stderr, "Variable %s shadows existing variable in scope\n", ident->name);
     return 1;

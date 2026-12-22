@@ -107,7 +107,7 @@ main: func() -> i32 {
 }
 
 -- TEST no main function
--- EXPECTED_COMPILATION_ERROR All programs must have a main function defined
+-- EXPECTED_COMPILATION_ERROR All modules must have a main function defined
 example: func() -> i32 {
 	return 10;
 }

@@ -1,4 +1,4 @@
-#include "sema/program.h"
+#include "sema/module.h"
 
 #include "dynamic_array.h"
 #include "parsing/type.h"
@@ -14,34 +14,34 @@
 unsigned char analyse_func(SemaState *state, Function *func);
 unsigned char analyse_parameters(SemaState *state, Fields *parameters);
 
-unsigned char analyse_program(Program *program) {
+unsigned char analyse_module(Module *module) {
   Scopes scopes;
   dyn_array_init(&scopes, sizeof(void *), NUM_SCOPES_ESTIMATE);
   assert(scopes.elements != NULL);
 
   SemaState state = {
-      .program = program,
+      .module = module,
       .scopes = scopes,
   };
 
-  for (size_t i = 0; i < program->type_defs.count; i++) {
-    if (analyse_type_definition(&state, &program->type_defs.elements[i]) != 0) {
+  for (size_t i = 0; i < module->type_defs.count; i++) {
+    if (analyse_type_definition(&state, &module->type_defs.elements[i]) != 0) {
       free_sema_state(&state);
       return 1;
     }
   }
 
   bool has_valid_main = false;
-  for (size_t i = 0; i < program->functions.count; i++) {
-    dyn_array_insert(&state.scopes, &program->functions.elements[i]);
-    if (analyse_func(&state, &program->functions.elements[i]) != 0) {
+  for (size_t i = 0; i < module->functions.count; i++) {
+    dyn_array_insert(&state.scopes, &module->functions.elements[i]);
+    if (analyse_func(&state, &module->functions.elements[i]) != 0) {
       free_sema_state(&state);
       return 1;
     }
     dyn_array_pop(&state.scopes);
 
-    if (strcmp(program->functions.elements[i].name, "main") == 0) {
-      if (!is_integer_type(&program->functions.elements[i].return_type)) {
+    if (strcmp(module->functions.elements[i].name, "main") == 0) {
+      if (!is_integer_type(&module->functions.elements[i].return_type)) {
         fprintf(stderr, "Return type from main function must be an integer type\n");
         free_sema_state(&state);
         return 1;
@@ -51,12 +51,12 @@ unsigned char analyse_program(Program *program) {
   }
 
   if (!has_valid_main) {
-    fprintf(stderr, "All programs must have a main function defined\n");
+    fprintf(stderr, "All modules must have a main function defined\n");
     free_sema_state(&state);
     return 1;
   }
 
-  program->requires_array_type = state.requires_array_type;
+  module->requires_array_type = state.requires_array_type;
 
   free_sema_state(&state);
   return 0;
@@ -89,7 +89,7 @@ unsigned char analyse_func(SemaState *state, Function *func) {
 unsigned char analyse_parameters(SemaState *state, Fields *parameters) {
   for (size_t i = 0; i < parameters->count; i++) {
     Field *param = &parameters->elements[i];
-    Identifier *ident = &state->program->identifiers.elements[param->ident_idx];
+    Identifier *ident = &state->module->identifiers.elements[param->ident_idx];
     ident->scope = state->scopes.elements[state->scopes.count - 1];
 
     // Always set array parameters to have -1 length so runtime bounds checks will be added

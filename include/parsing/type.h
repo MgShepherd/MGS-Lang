@@ -430,10 +430,10 @@ typedef struct {
   TypeDefinitions type_defs;
   Identifiers identifiers;
   // requires_array_type will be filled in during sema
-  // This is needed since we have a single global array type, which we only want to define if the program actually uses
+  // This is needed since we have a single global array type, which we only want to define if the module actually uses
   // arrays
   bool requires_array_type;
-} Program;
+} Module;
 
 typedef struct {
   const Tokens *tokens;

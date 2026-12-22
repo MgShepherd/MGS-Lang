@@ -28,9 +28,9 @@ const Identifier *load_identifier(const Identifiers *identifiers, const Identifi
 }
 
 const Function *load_function(const IRState *state, const char *identifier) {
-  for (size_t i = 0; i < state->program->functions.count; i++) {
-    if (strcmp(state->program->functions.elements[i].name, identifier) == 0) {
-      return &state->program->functions.elements[i];
+  for (size_t i = 0; i < state->module->functions.count; i++) {
+    if (strcmp(state->module->functions.elements[i].name, identifier) == 0) {
+      return &state->module->functions.elements[i];
     }
   }
 

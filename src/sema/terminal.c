@@ -31,7 +31,7 @@ unsigned char analyse_string_array_access(ArrayAccess *array_access, const DataT
                                           const Identifier *ident);
 
 unsigned char analyse_func_call(SemaState *state, const FunctionCall *func_call, const DataType *expr_type) {
-  const Function *func = get_function(&state->program->functions, func_call->name);
+  const Function *func = get_function(&state->module->functions, func_call->name);
   if (func == NULL) {
     fprintf(stderr, "Undefined function: %s\n", func_call->name);
     return 1;
@@ -119,7 +119,7 @@ unsigned char analyse_struct_literal(SemaState *state, StructLiteral *struct_lit
   assert(expr_type->d_kind == D_STRUCT);
   struct_lit->d_type = expr_type;
 
-  const TypeDefinition *object_type = get_type_def(&state->program->type_defs, expr_type->d_union.s_type.name);
+  const TypeDefinition *object_type = get_type_def(&state->module->type_defs, expr_type->d_union.s_type.name);
   if (object_type == NULL) {
     fprintf(stderr, "Unable to find type definition for provided data type: %s\n", d_type_to_string(expr_type));
     return 1;
@@ -145,7 +145,7 @@ unsigned char analyse_struct_literal(SemaState *state, StructLiteral *struct_lit
 
     for (size_t i = 0; i < struct_def->fields.count; i++) {
       const size_t ident_idx = struct_def->fields.elements[i].ident_idx;
-      const Identifier *ident = &state->program->identifiers.elements[ident_idx];
+      const Identifier *ident = &state->module->identifiers.elements[ident_idx];
       if (strcmp(ident->name, current_field->name) == 0) {
         field_def = &struct_def->fields.elements[i];
       }
@@ -440,7 +440,7 @@ unsigned char analyse_struct_field_access(SemaState *state, StructAccess *struct
   assert(struct_access->field_idxs != NULL);
 
   while (current_nested_level < struct_access->num_field_nestings) {
-    const TypeDefinition *type_def = get_type_def(&state->program->type_defs, current_type->name);
+    const TypeDefinition *type_def = get_type_def(&state->module->type_defs, current_type->name);
     if (current_nested_level == 0) {
       struct_access->type_def = type_def;
     }
@@ -452,7 +452,7 @@ unsigned char analyse_struct_field_access(SemaState *state, StructAccess *struct
     for (size_t i = 0; i < struct_def->fields.count; i++) {
       field = &struct_def->fields.elements[i];
       // TODO: This doesn't really make sense for the field to be an identifier, should look to change this
-      const Identifier *ident = &state->program->identifiers.elements[field->ident_idx];
+      const Identifier *ident = &state->module->identifiers.elements[field->ident_idx];
       if (strcmp(ident->name, struct_access->field_names[current_nested_level]) == 0) {
         field = &struct_def->fields.elements[i];
         struct_access->field_idxs[current_nested_level] = i;

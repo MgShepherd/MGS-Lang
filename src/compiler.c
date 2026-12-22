@@ -1,8 +1,8 @@
 #include "compiler.h"
 #include "dynamic_array.h"
 #include "lexer.h"
-#include "parsing/program.h"
-#include "sema/program.h"
+#include "parsing/module.h"
+#include "sema/module.h"
 #include "utils.h"
 #include "llvm/llvm.h"
 #include <stdio.h>
@@ -16,9 +16,8 @@ unsigned char compile_file_to_object_file(const char *file_path, const char *obj
   char *file_name = NULL;
   Tokens tokens;
   tokens.elements = NULL;
-  // TODO: Rename program to module since this is no longer the entire program
-  Program program;
-  program_init(&program);
+  Module module;
+  module_init(&module);
 
   char *file_data = read_file(file_path);
   if (file_data == NULL) {
@@ -33,20 +32,20 @@ unsigned char compile_file_to_object_file(const char *file_path, const char *obj
     goto cleanup;
   }
 
-  if (parse_program(&program, &tokens) != 0) {
-    fprintf(stderr, "Failed to convert processed tokens into a program\n");
+  if (parse_module(&module, &tokens) != 0) {
+    fprintf(stderr, "Failed to convert processed tokens into a module\n");
     response_code = 1;
     goto cleanup;
   }
 
-  if (analyse_program(&program) != 0) {
-    fprintf(stderr, "Failed to analyse program structure\n");
+  if (analyse_module(&module) != 0) {
+    fprintf(stderr, "Failed to analyse module structure\n");
     response_code = 1;
     goto cleanup;
   }
 
-  if (program_to_object_file(&program, object_file_path, llvm_debug) != 0) {
-    fprintf(stderr, "Failed to build LLVM IR from program AST\n");
+  if (module_to_object_file(&module, object_file_path, llvm_debug) != 0) {
+    fprintf(stderr, "Failed to build LLVM IR from module AST\n");
     response_code = 1;
     goto cleanup;
   }
@@ -54,7 +53,7 @@ unsigned char compile_file_to_object_file(const char *file_path, const char *obj
 cleanup:
   if (file_name != NULL)
     free(file_name);
-  program_free(&program);
+  module_free(&module);
   dyn_array_free(&tokens);
   if (file_data != NULL)
     free(file_data);
@@ -69,6 +68,7 @@ char *build_object_file_path(const char *input_path) {
     return NULL;
   }
 
+  // TODO: Should the build folder location be relative to the output directory specified in the command line arguments?
   const size_t obj_file_len = strlen(BUILD_FOLDER) + strlen(file_name) + strlen(OBJ_EXTENSION) + 1;
   char *obj_file_path = malloc(obj_file_len * sizeof(char));
   assert(obj_file_path != NULL);

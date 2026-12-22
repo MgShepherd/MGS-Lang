@@ -1,4 +1,4 @@
-#include "parsing/program.h"
+#include "parsing/module.h"
 
 #include "parsing/function.h"
 #include "parsing/type_definition.h"
@@ -14,19 +14,19 @@
 #define WRITE_FUNC_NUM_PARAMETERS 3
 
 /**
- * build_write_function adds the external libc write function into the program
+ * build_write_function adds the external libc write function into the module
  * so that it can be used for producing output
  * This is temporary until we have built a bit more of a standard library
  */
 Function build_write_function(ParseState *state);
 
-void program_init(Program *program) {
-  program->identifiers.elements = NULL;
-  program->type_defs.elements = NULL;
-  program->functions.elements = NULL;
+void module_init(Module *module) {
+  module->identifiers.elements = NULL;
+  module->type_defs.elements = NULL;
+  module->functions.elements = NULL;
 }
 
-unsigned char parse_program(Program *program, const Tokens *tokens) {
+unsigned char parse_module(Module *module, const Tokens *tokens) {
   assert(tokens != NULL && tokens->count > 0);
 
   size_t capacity = tokens->count * FUNCTION_ARRAY_LEN_FACTOR;
@@ -40,11 +40,11 @@ unsigned char parse_program(Program *program, const Tokens *tokens) {
       .idx = 0,
   };
 
-  dyn_array_init(&program->functions, sizeof(Function), capacity);
-  dyn_array_init(&program->type_defs, sizeof(TypeDefinition), USER_TYPES_ARRAY_LEN);
+  dyn_array_init(&module->functions, sizeof(Function), capacity);
+  dyn_array_init(&module->type_defs, sizeof(TypeDefinition), USER_TYPES_ARRAY_LEN);
   dyn_array_init(&state.identifiers, sizeof(Identifier), NUM_VARIABLES_ESTIMATE);
 
-  dyn_array_insert(&program->functions, build_write_function(&state));
+  dyn_array_insert(&module->functions, build_write_function(&state));
 
   while (state.idx < tokens->count) {
     // idx + 2 should contain what type of construct this is (idx should be identifer, idx+1 should be ':')
@@ -60,7 +60,7 @@ unsigned char parse_program(Program *program, const Tokens *tokens) {
         fprintf(stderr, "Failed to parse function\n");
         return 1;
       }
-      dyn_array_insert(&program->functions, func);
+      dyn_array_insert(&module->functions, func);
       break;
     case T_STRUCT:
       TypeDefinition type_def;
@@ -68,7 +68,7 @@ unsigned char parse_program(Program *program, const Tokens *tokens) {
         fprintf(stderr, "Failed to parse type definition\n");
         return 1;
       }
-      dyn_array_insert(&program->type_defs, type_def);
+      dyn_array_insert(&module->type_defs, type_def);
       break;
     default:
       fprintf(stderr, "Unexpected token type: %s for global construct\n",
@@ -77,25 +77,25 @@ unsigned char parse_program(Program *program, const Tokens *tokens) {
     }
   }
 
-  program->identifiers = state.identifiers;
+  module->identifiers = state.identifiers;
 
   return 0;
 }
 
-void program_free(Program *program) {
-  if (program == NULL) {
+void module_free(Module *module) {
+  if (module == NULL) {
     return;
   }
 
-  if (program->functions.elements != NULL) {
-    for (size_t i = 0; i < program->functions.count; i++) {
-      function_free(&program->functions.elements[i]);
+  if (module->functions.elements != NULL) {
+    for (size_t i = 0; i < module->functions.count; i++) {
+      function_free(&module->functions.elements[i]);
     }
-    dyn_array_free(&program->functions);
+    dyn_array_free(&module->functions);
   }
 
-  dyn_array_free(&program->type_defs);
-  dyn_array_free(&program->identifiers);
+  dyn_array_free(&module->type_defs);
+  dyn_array_free(&module->identifiers);
 }
 
 Function build_write_function(ParseState *state) {

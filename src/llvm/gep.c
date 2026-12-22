@@ -13,7 +13,7 @@ void build_array_length_check(IRState *state, const IdentifierKey *ident_key, co
 
 LLVMValueRef get_element_ptr(IRState *state, const IdentifierKey *ident_key, const size_t *indices,
                              size_t num_indices) {
-  const Identifier *ident = load_identifier(&state->program->identifiers, ident_key);
+  const Identifier *ident = load_identifier(&state->module->identifiers, ident_key);
   assert(ident_key != NULL && ident->ptr != NULL);
 
   LLVMTypeRef outer_type = get_type(state, &ident->d_type);
@@ -52,7 +52,7 @@ LLVMValueRef get_array_element_ptr(IRState *state, const IdentifierKey *ident_ke
   const LLVMTypeRef index_type = LLVMInt32TypeInContext(state->context);
   LLVMValueRef array_indices[] = {LLVMConstInt(index_type, indices[0], false)};
 
-  const Identifier *ident = load_identifier(&state->program->identifiers, ident_key);
+  const Identifier *ident = load_identifier(&state->module->identifiers, ident_key);
 
   LLVMTypeRef array_element_type;
   int64_t length;

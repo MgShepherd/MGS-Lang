@@ -2,7 +2,7 @@
 #define _SEMA_TERMINAL_H_
 
 #include "parsing/type.h"
-#include "sema/program.h"
+#include "sema/module.h"
 
 unsigned char analyse_func_call(SemaState *state, const FunctionCall *func_call, const DataType *expr_type);
 

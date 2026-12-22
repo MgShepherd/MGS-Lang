@@ -1,5 +1,5 @@
-#include "sema/type_definition.h"
 #include "parsing/type.h"
+#include "sema/type_definition.h"
 #include "sema/utils.h"
 #include <assert.h>
 #include <stdio.h>
@@ -25,7 +25,7 @@ unsigned char analyse_type_definition(SemaState *state, TypeDefinition *type_def
       return 1;
     }
 
-    const Identifier *ident = &state->program->identifiers.elements[current_field->ident_idx];
+    const Identifier *ident = &state->module->identifiers.elements[current_field->ident_idx];
     for (size_t i = 0; i < num_provided_fields; i++) {
       if (strcmp(provided_field_names[i], ident->name) == 0) {
         fprintf(stderr, "Field %s provided multiple times in struct definition\n", ident->name);

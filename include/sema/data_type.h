@@ -1,7 +1,7 @@
 #ifndef _SEMA_DATA_TYPE_H_
 #define _SEMA_DATA_TYPE_H_
 
-#include "sema/program.h"
+#include "sema/module.h"
 
 /**
  * analyse_data_type will analyse a provided data type and ensures that the provided expression is compatible with the

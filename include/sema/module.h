@@ -1,5 +1,5 @@
-#ifndef _SEMA_PROGRAM_H_
-#define _SEMA_PROGRAM_H_
+#ifndef _SEMA_MODULE_H_
+#define _SEMA_MODULE_H_
 
 #include "parsing/type.h"
 #include <stdlib.h>
@@ -11,15 +11,15 @@ typedef struct {
 } Scopes;
 
 typedef struct {
-  const Program *program;
+  const Module *module;
   Scopes scopes;
   bool requires_array_type;
 } SemaState;
 
-unsigned char analyse_program(Program *program);
+unsigned char analyse_module(Module *module);
 
 unsigned char analyse_block(SemaState *state, Block *block, const DataType *func_type);
 
 void free_sema_state(SemaState *state);
 
-#endif // _SEMA_PROGRAM_H_
+#endif // _SEMA_MODULE_H_

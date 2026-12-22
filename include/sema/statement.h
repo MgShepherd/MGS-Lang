@@ -1,7 +1,7 @@
 #ifndef _SEMA_STATEMENT_H_
 #define _SEMA_STATEMENT_H_
 
-#include "sema/program.h"
+#include "sema/module.h"
 
 /**
  * analyse_statements will analyse all the statements in a given Statements array

@@ -425,6 +425,8 @@ typedef struct {
 } Identifiers;
 
 typedef struct {
+  // Tokens are stored as part of the module since many types store references to items in the tokens
+  Tokens tokens;
   // TODO: Really these should become fixed arrays that they they can't be accidently re-allocated after parsing
   Functions functions;
   TypeDefinitions type_defs;

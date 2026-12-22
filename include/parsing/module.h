@@ -19,7 +19,7 @@ void module_init(Module *module);
  * Allocates module on the heap so will need to be freed - use module_free for this
  * Note: Created module stores pointers to tokens, so tokens should not be freed until module can also be freed
  */
-unsigned char parse_module(Module *module, const Tokens *tokens);
+unsigned char parse_module(Module *module);
 
 /*
  * Frees the memory associated with a module

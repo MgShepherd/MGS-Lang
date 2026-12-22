@@ -1,6 +1,7 @@
 #ifndef _COMPILER_H_
 #define _COMPILER_H_
 
+#include "parsing/module.h"
 #include <llvm-c/Core.h>
 
 typedef struct {
@@ -10,15 +11,34 @@ typedef struct {
 } CompilerInput;
 
 /**
- * compile_file_to_object_file will take an input MGS file path and perform all compilation steps to generate a object
+ * compile_module_to_object_file will take a compiled module and perform all llvm steps to generate a object
  * file
- * Will perform lexical and semantic analysis as well as using LLVM to generate the object file
  *
- * @param file_path        - The path to the input MGS file
+ * @param module           - The compiled module to convert to object file
  * @param object_file_path - The location to write the generated object file to
  * @param llvm_debug       - Whether to output the generated LLVM module to stdout for debugging purposese
  */
-unsigned char compile_file_to_object_file(const char *file_path, const char *object_file_path, bool llvm_debug);
+unsigned char compile_module_to_object_file(const Module *module, const char *object_file_path, bool llvm_debug);
+
+/**
+ * compile_file_to_module will take an array of modules and file_paths, and will convert each file into a module
+ * Outputted modules will still need to be passed through semantic analysis before it can provided to LLVM
+ *
+ * @param modules        - The array of output modules
+ * @param file_paths     - The array of input file paths
+ * @param num_file_paths - The number of file path inputs - should match the number of modules
+ * @return               - 0 on success, 1 on error
+ */
+unsigned char compile_files_to_modules(Module *modules, char **file_path, size_t num_file_paths);
+
+/**
+ * analyse_modules expected already parsed modules and will perform semantic analysis on them
+ *
+ * @param modules     - The array of modules which should be analysed
+ * @param num_modules - The amount of modules in the modules array
+ * @return            - 0 on success, 1 on failure
+ */
+unsigned char analyse_modules(Module *modules, size_t num_modules);
 
 /**
  * build_object_file_path takes an incoming file (expected to have mgs extension),

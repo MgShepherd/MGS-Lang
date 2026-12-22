@@ -26,17 +26,17 @@ void module_init(Module *module) {
   module->functions.elements = NULL;
 }
 
-unsigned char parse_module(Module *module, const Tokens *tokens) {
-  assert(tokens != NULL && tokens->count > 0);
+unsigned char parse_module(Module *module) {
+  assert(module->tokens.elements != NULL);
 
-  size_t capacity = tokens->count * FUNCTION_ARRAY_LEN_FACTOR;
+  size_t capacity = module->tokens.count * FUNCTION_ARRAY_LEN_FACTOR;
   // Guard against getting 0 capacity when token input size is very small
   if (capacity == 0) {
     capacity = 1;
   }
 
   ParseState state = {
-      .tokens = tokens,
+      .tokens = &module->tokens,
       .idx = 0,
   };
 
@@ -46,14 +46,14 @@ unsigned char parse_module(Module *module, const Tokens *tokens) {
 
   dyn_array_insert(&module->functions, build_write_function(&state));
 
-  while (state.idx < tokens->count) {
+  while (state.idx < module->tokens.count) {
     // idx + 2 should contain what type of construct this is (idx should be identifer, idx+1 should be ':')
-    if (state.idx + 2 >= tokens->count) {
+    if (state.idx + 2 >= module->tokens.count) {
       fprintf(stderr, "Invalid global construct\n");
       return 1;
     }
 
-    switch (tokens->elements[state.idx + 2].t_type) {
+    switch (module->tokens.elements[state.idx + 2].t_type) {
     case T_FUNCTION:
       Function func;
       if (parse_function(&func, &state) != 0) {
@@ -72,7 +72,7 @@ unsigned char parse_module(Module *module, const Tokens *tokens) {
       break;
     default:
       fprintf(stderr, "Unexpected token type: %s for global construct\n",
-              t_type_to_string(tokens->elements[state.idx + 2].t_type));
+              t_type_to_string(module->tokens.elements[state.idx + 2].t_type));
       return 1;
     }
   }

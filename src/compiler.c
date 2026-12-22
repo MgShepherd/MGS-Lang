@@ -13,61 +13,60 @@
 
 unsigned char objs_to_executable(char **input_files, size_t num_files, const char *output_file);
 
-unsigned char compile_file_to_object_file(const char *file_path, const char *object_file_path, bool llvm_debug) {
-  unsigned char response_code = 0;
-  char *file_name = NULL;
-  Tokens tokens;
-  tokens.elements = NULL;
-  Module module;
-  module_init(&module);
+unsigned char compile_files_to_modules(Module *modules, char **file_paths, size_t num_file_paths) {
+  for (size_t i = 0; i < num_file_paths; i++) {
+    modules[i].tokens.elements = NULL;
 
-  char *file_data = read_file(file_path);
-  if (file_data == NULL) {
-    fprintf(stderr, "Failed to read file %s\n", file_path);
-    response_code = 1;
-    goto cleanup;
+    char *file_data = read_file(file_paths[i]);
+    if (file_data == NULL) {
+      fprintf(stderr, "Failed to read file %s\n", file_paths[i]);
+      return 1;
+    }
+
+    if (lexer_process_tokens(&modules[i].tokens, file_data) != 0) {
+      fprintf(stderr, "Failed to convert file input into tokens\n");
+      free(file_data);
+      return 1;
+    }
+
+    // TODO: Now that tokens are part of the module itself, they may not need to be passed as a separate parameter here
+    if (parse_module(&modules[i]) != 0) {
+      fprintf(stderr, "Failed to convert processed tokens into a module\n");
+      free(file_data);
+      return 1;
+    }
+
+    free(file_data);
   }
 
-  file_name = file_name_from_path(file_path);
+  return 0;
+}
+
+unsigned char analyse_modules(Module *modules, size_t num_modules) {
+  for (size_t i = 0; i < num_modules; i++) {
+    if (analyse_module(&modules[i]) != 0) {
+      fprintf(stderr, "Failed to analyse module structure\n");
+      return 1;
+    }
+  }
+  return 0;
+}
+
+unsigned char compile_module_to_object_file(const Module *module, const char *object_file_path, bool llvm_debug) {
+  char *file_name = file_name_from_path(object_file_path);
   if (file_name == NULL) {
     fprintf(stderr, "Failed to extract file name from input file path\n");
-    response_code = 1;
-    goto cleanup;
+    return 1;
   }
 
-  if (lexer_process_tokens(&tokens, file_data) != 0) {
-    fprintf(stderr, "Failed to convert file input into tokens\n");
-    response_code = 1;
-    goto cleanup;
-  }
-
-  if (parse_module(&module, &tokens) != 0) {
-    fprintf(stderr, "Failed to convert processed tokens into a module\n");
-    response_code = 1;
-    goto cleanup;
-  }
-
-  if (analyse_module(&module) != 0) {
-    fprintf(stderr, "Failed to analyse module structure\n");
-    response_code = 1;
-    goto cleanup;
-  }
-
-  if (module_to_object_file(&module, file_name, object_file_path, llvm_debug) != 0) {
+  if (module_to_object_file(module, file_name, object_file_path, llvm_debug) != 0) {
     fprintf(stderr, "Failed to build LLVM IR from module AST\n");
-    response_code = 1;
-    goto cleanup;
+    free(file_name);
+    return 1;
   }
 
-cleanup:
-  if (file_name != NULL)
-    free(file_name);
-  module_free(&module);
-  dyn_array_free(&tokens);
-  if (file_data != NULL)
-    free(file_data);
-
-  return response_code;
+  free(file_name);
+  return 0;
 }
 
 char *build_object_file_path(const char *input_path) {

@@ -1,5 +1,6 @@
 #include "cmd_args.h"
 
+#include "dynamic_array.h"
 #include "utils.h"
 
 #include <assert.h>
@@ -10,6 +11,13 @@
 
 #define MIN_ARGS_LEN 2
 #define SRC_EXTENSION ".mgs"
+#define FILE_PATHS_INITIAL_CAPACITY 2
+
+typedef struct {
+  size_t count;
+  size_t capacity;
+  char **elements;
+} FilePaths;
 
 bool is_valid_filepath(const char *filepath);
 unsigned char process_arg_with_value(CmdArgs *args, const char *arg, const char *equals_location);
@@ -17,6 +25,7 @@ unsigned char process_arg_with_value(CmdArgs *args, const char *arg, const char 
 unsigned char cmd_args_process(CmdArgs *args, int argc, char **argv) {
   args->llvm_debug = false;
   args->output_folder = NULL;
+  args->file_paths = NULL;
 
   if (argc < MIN_ARGS_LEN) {
     fprintf(stderr, "Expected at least %d arguments, got %d\n", MIN_ARGS_LEN, argc);
@@ -29,14 +38,24 @@ unsigned char cmd_args_process(CmdArgs *args, int argc, char **argv) {
     return HELP_RESPONSE_CODE;
   }
 
-  if (!has_suffix(argv[1], SRC_EXTENSION)) {
-    fprintf(stderr, "Input file with extension " SRC_EXTENSION " must be provided as first argument\n");
+  FilePaths file_paths;
+  dyn_array_init(&file_paths, sizeof(char *), FILE_PATHS_INITIAL_CAPACITY);
+
+  int current_arg = 1;
+  while (current_arg < argc && has_suffix(argv[current_arg], SRC_EXTENSION)) {
+    dyn_array_insert(&file_paths, argv[current_arg++]);
+  }
+
+  if (file_paths.count < 1) {
+    fprintf(stderr, "Expected at least one file with extension " SRC_EXTENSION " to be provided for compilation\n");
     print_usage();
     return 1;
   }
-  args->filepath = argv[1];
 
-  for (int i = MIN_ARGS_LEN; i < argc; i++) {
+  args->file_paths = file_paths.elements;
+  args->num_files = file_paths.count;
+
+  for (int i = current_arg; i < argc; i++) {
     if (strcmp(argv[i], "--llvm-debug") == 0 && !args->llvm_debug) {
       args->llvm_debug = true;
       continue;
@@ -62,9 +81,15 @@ unsigned char cmd_args_process(CmdArgs *args, int argc, char **argv) {
   return 0;
 }
 
+void cmd_args_free(CmdArgs *cmd_args) {
+  if (cmd_args->file_paths != NULL) {
+    free(cmd_args->file_paths);
+  }
+}
+
 void print_usage() {
   printf("OVERVIEW: MGS Language Compiler\n\n");
-  printf("USAGE: mgs filepath [--llvm-debug --output-folder=<PATH>]\n\n");
+  printf("USAGE: mgs filepaths [--llvm-debug --output-folder=<PATH>]\n\n");
 }
 
 unsigned char process_arg_with_value(CmdArgs *args, const char *arg, const char *equals_location) {

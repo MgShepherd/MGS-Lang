@@ -87,33 +87,6 @@ char *string_slice(const char *input, size_t slice_start, size_t slice_end) {
   return output;
 }
 
-unsigned char obj_to_executable(const char *input_file, const char *output_file) {
-  assert(has_suffix(input_file, ".o"));
-
-  size_t cmd_len = strlen("clang ") + strlen(input_file) + strlen(" -o ") + strlen(output_file) + 1;
-  char *command = malloc(cmd_len * sizeof(char));
-
-  if (command == NULL) {
-    fprintf(stderr, "Failed to allocate enough memory for executable generation command\n");
-    return 1;
-  }
-
-  if (snprintf(command, cmd_len, "clang %s -o %s", input_file, output_file) < 0) {
-    fprintf(stderr, "Failed to build command for generating executable file\n");
-    free(command);
-    return 1;
-  }
-
-  if (system(command) != 0) {
-    fprintf(stderr, "Failed to generate executable from object file\n");
-    free(command);
-    return 1;
-  }
-
-  free(command);
-  return 0;
-}
-
 bool has_suffix(const char *input, const char *suffix) {
   assert(strlen(input) > 0);
 
@@ -142,6 +115,10 @@ char *file_name_from_path(const char *input) {
       name_end = name_start;
     }
     name_start--;
+  }
+
+  if (input[name_start] == '/' && name_start < strlen(input) - 1) {
+    name_start++;
   }
 
   return string_slice(input, name_start, name_end);

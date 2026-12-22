@@ -105,15 +105,3 @@ main: func() -> i32 {
 	return x;
 	x = 10;
 }
-
--- TEST no main function
--- EXPECTED_COMPILATION_ERROR All modules must have a main function defined
-example: func() -> i32 {
-	return 10;
-}
-
--- TEST main function with invalid signature
--- EXPECTED_COMPILATION_ERROR Return type from main function must be an integer type
-main: func() -> bool {
-	return true;
-}

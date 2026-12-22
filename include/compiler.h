@@ -34,11 +34,12 @@ char *build_object_file_path(const char *input_path);
 /**
  * build_exe_from_object_files will take a generated object file and link this into an native executable
  *
- * @param obj_file_path - The file path of the already generated object file
- * @param output_folder - The folder where the executable should be output in
- * @param exe_file_name - The file name to give to the generated executable
+ * @param obj_file_paths - The file paths of all the object files we want to link into the executable
+ * @param num_files      - The number of files in the obj_file_paths argument
+ * @param output_folder  - The folder where the executable should be output in
+ * @param exe_file_name  - The file name to give to the generated executable
  */
-unsigned char build_exe_from_object_files(const char *obj_file_path, const char *output_folder,
+unsigned char build_exe_from_object_files(char **obj_file_paths, size_t num_files, const char *output_folder,
                                           const char *exe_file_name);
 
 #endif // _COMPILER_H_

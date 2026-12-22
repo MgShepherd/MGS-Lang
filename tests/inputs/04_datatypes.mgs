@@ -105,10 +105,3 @@ main: func() -> u8 {
 	my_char: u8 = 't';
 	return my_char;
 }
-
--- TEST Attempting to return char from main function
--- EXPECTED_COMPILATION_ERROR Return type from main function must be an integer type
-main: func() -> char {
-	my_char: char = 't';
-	return my_char;
-}

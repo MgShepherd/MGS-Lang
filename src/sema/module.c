@@ -31,7 +31,6 @@ unsigned char analyse_module(Module *module) {
     }
   }
 
-  bool has_valid_main = false;
   for (size_t i = 0; i < module->functions.count; i++) {
     dyn_array_insert(&state.scopes, &module->functions.elements[i]);
     if (analyse_func(&state, &module->functions.elements[i]) != 0) {
@@ -39,21 +38,6 @@ unsigned char analyse_module(Module *module) {
       return 1;
     }
     dyn_array_pop(&state.scopes);
-
-    if (strcmp(module->functions.elements[i].name, "main") == 0) {
-      if (!is_integer_type(&module->functions.elements[i].return_type)) {
-        fprintf(stderr, "Return type from main function must be an integer type\n");
-        free_sema_state(&state);
-        return 1;
-      }
-      has_valid_main = true;
-    }
-  }
-
-  if (!has_valid_main) {
-    fprintf(stderr, "All modules must have a main function defined\n");
-    free_sema_state(&state);
-    return 1;
   }
 
   module->requires_array_type = state.requires_array_type;

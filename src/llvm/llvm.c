@@ -18,13 +18,12 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define MODULE_NAME "main"
 #define FUNC_LEN_ESTIMATE 5
 #define TYPE_DEFINITIONS_LEN_ESTIMATE 5
 #define ARRAY_REALLOC_FACTOR 2
 #define EXTERNAL_FUNCS_LEN_ESTIMATE 1
 
-unsigned char init_ir_state(IRState *state, const Module *module);
+unsigned char init_ir_state(IRState *state, const Module *module, const char *module_name);
 
 unsigned char build_function(IRState *state, Function *func);
 
@@ -41,11 +40,12 @@ unsigned char generate_object_file(const IRState *state, const char *file_name);
 
 void dispose_ir_state(IRState *state);
 
-unsigned char module_to_object_file(const Module *module, const char *file_name, bool llvm_debug) {
+unsigned char module_to_object_file(const Module *module, const char *module_name, const char *file_name,
+                                    bool llvm_debug) {
   assert(module != NULL);
 
   IRState state;
-  if (init_ir_state(&state, module) != 0) {
+  if (init_ir_state(&state, module, module_name) != 0) {
     fprintf(stderr, "Failed to initialise IR state\n");
     return 1;
   }
@@ -100,12 +100,12 @@ unsigned char module_to_object_file(const Module *module, const char *file_name,
   return 0;
 }
 
-unsigned char init_ir_state(IRState *state, const Module *module) {
+unsigned char init_ir_state(IRState *state, const Module *module, const char *module_name) {
   dyn_array_init(&state->type_refs, sizeof(TypeDefinitionRef), TYPE_DEFINITIONS_LEN_ESTIMATE);
   dyn_array_init(&state->external_funcs, sizeof(Function), EXTERNAL_FUNCS_LEN_ESTIMATE);
 
   state->context = LLVMContextCreate();
-  state->llvm_module = LLVMModuleCreateWithNameInContext(MODULE_NAME, state->context);
+  state->llvm_module = LLVMModuleCreateWithNameInContext(module_name, state->context);
   state->builder = LLVMCreateBuilderInContext(state->context);
 
   state->module = module;

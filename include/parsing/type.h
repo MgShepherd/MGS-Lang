@@ -413,6 +413,16 @@ typedef struct {
 } Functions;
 
 typedef struct {
+  char *module_name;
+} Include;
+
+typedef struct {
+  Include *elements;
+  size_t count;
+  size_t capacity;
+} Includes;
+
+typedef struct {
   TypeDefinition *elements;
   size_t count;
   size_t capacity;
@@ -425,12 +435,14 @@ typedef struct {
 } Identifiers;
 
 typedef struct {
+  char *name;
   // Tokens are stored as part of the module since many types store references to items in the tokens
   Tokens tokens;
   // TODO: Really these should become fixed arrays that they they can't be accidently re-allocated after parsing
   Functions functions;
   TypeDefinitions type_defs;
   Identifiers identifiers;
+  Includes includes;
   // requires_array_type will be filled in during sema
   // This is needed since we have a single global array type, which we only want to define if the module actually uses
   // arrays

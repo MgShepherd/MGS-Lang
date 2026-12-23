@@ -40,12 +40,11 @@ unsigned char generate_object_file(const IRState *state, const char *file_name);
 
 void dispose_ir_state(IRState *state);
 
-unsigned char module_to_object_file(const Module *module, const char *module_name, const char *file_name,
-                                    bool llvm_debug) {
+unsigned char module_to_object_file(const Module *module, const char *file_name, bool llvm_debug) {
   assert(module != NULL);
 
   IRState state;
-  if (init_ir_state(&state, module, module_name) != 0) {
+  if (init_ir_state(&state, module, module->name) != 0) {
     fprintf(stderr, "Failed to initialise IR state\n");
     return 1;
   }

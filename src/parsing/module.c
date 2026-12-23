@@ -5,10 +5,12 @@
 
 #include "dynamic_array.h"
 #include "lexer.h"
+#include "parsing/utils.h"
 #include <assert.h>
 #include <stdio.h>
 
 #define NUM_VARIABLES_ESTIMATE 10
+#define NUM_INCLUDES_ESTIMATE 5
 #define FUNCTION_ARRAY_LEN_FACTOR 0.1
 #define USER_TYPES_ARRAY_LEN 10
 #define WRITE_FUNC_NUM_PARAMETERS 3
@@ -20,10 +22,13 @@
  */
 Function build_write_function(ParseState *state);
 
+unsigned char parse_include(Include *include, ParseState *state);
+
 void module_init(Module *module) {
   module->identifiers.elements = NULL;
   module->type_defs.elements = NULL;
   module->functions.elements = NULL;
+  module->includes.elements = NULL;
 }
 
 unsigned char parse_module(Module *module) {
@@ -42,6 +47,7 @@ unsigned char parse_module(Module *module) {
 
   dyn_array_init(&module->functions, sizeof(Function), capacity);
   dyn_array_init(&module->type_defs, sizeof(TypeDefinition), USER_TYPES_ARRAY_LEN);
+  dyn_array_init(&module->includes, sizeof(Include), NUM_INCLUDES_ESTIMATE);
   dyn_array_init(&state.identifiers, sizeof(Identifier), NUM_VARIABLES_ESTIMATE);
 
   dyn_array_insert(&module->functions, build_write_function(&state));
@@ -51,6 +57,16 @@ unsigned char parse_module(Module *module) {
     if (state.idx + 2 >= module->tokens.count) {
       fprintf(stderr, "Invalid global construct\n");
       return 1;
+    }
+
+    if (module->tokens.elements[state.idx].t_type == T_INCLUDE) {
+      Include include;
+      if (parse_include(&include, &state) != 0) {
+        fprintf(stderr, "Failed to parse include statement\n");
+        return 1;
+      }
+      dyn_array_insert(&module->includes, include);
+      continue;
     }
 
     switch (module->tokens.elements[state.idx + 2].t_type) {
@@ -87,6 +103,10 @@ void module_free(Module *module) {
     return;
   }
 
+  if (module->name != NULL) {
+    free(module->name);
+  }
+
   if (module->functions.elements != NULL) {
     for (size_t i = 0; i < module->functions.count; i++) {
       function_free(&module->functions.elements[i]);
@@ -94,6 +114,7 @@ void module_free(Module *module) {
     dyn_array_free(&module->functions);
   }
 
+  dyn_array_free(&module->includes);
   dyn_array_free(&module->type_defs);
   dyn_array_free(&module->identifiers);
 }
@@ -140,4 +161,20 @@ Function build_write_function(ParseState *state) {
   dyn_array_insert(&write_func.parameters, count);
 
   return write_func;
+}
+
+unsigned char parse_include(Include *include, ParseState *state) {
+  const Token *include_tok = expect_next(T_INCLUDE, state);
+  // This is already checked in the calling function so we can assert here
+  assert(include_tok != NULL);
+
+  const Token *module_name_tok = expect_next(T_STRING_LIT, state);
+  if (module_name_tok == NULL) {
+    fprintf(stderr, "Expected string literal for include statement\n");
+    return 1;
+  }
+  assert(module_name_tok->item != NULL);
+  include->module_name = module_name_tok->item;
+
+  return 0;
 }

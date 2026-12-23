@@ -14,6 +14,8 @@
 unsigned char analyse_func(SemaState *state, Function *func);
 unsigned char analyse_parameters(SemaState *state, Fields *parameters);
 
+bool depends_on_module(const char *module_name, const Includes *includes);
+
 unsigned char analyse_module(Module *module) {
   Scopes scopes;
   dyn_array_init(&scopes, sizeof(void *), NUM_SCOPES_ESTIMATE);
@@ -43,6 +45,68 @@ unsigned char analyse_module(Module *module) {
   module->requires_array_type = state.requires_array_type;
 
   free_sema_state(&state);
+  return 0;
+}
+
+unsigned char sort_modules(Module *modules, size_t num_modules) {
+  // No sorting required if either none or only a single module is provided
+  if (num_modules == 0 || num_modules == 1) {
+    return 0;
+  }
+
+  size_t sorted_idx = 0;
+  while (sorted_idx < num_modules - 1) {
+    if (modules[sorted_idx].includes.count == 0) {
+      sorted_idx++;
+      continue;
+    }
+
+    bool swapped = false;
+    const Includes *includes = &modules[sorted_idx].includes;
+    for (size_t i = 0; i < includes->count; i++) {
+      bool found = false;
+      for (size_t j = 0; j < num_modules; j++) {
+        if (sorted_idx == j) {
+          continue;
+        }
+
+        if (strcmp(modules[j].name, includes->elements[i].module_name) == 0) {
+          if (depends_on_module(modules[sorted_idx].name, &modules[j].includes)) {
+            fprintf(stderr, "Circular dependency detected between modules %s and %s\n", modules[sorted_idx].name,
+                    modules[j].name);
+            return 1;
+          }
+
+          found = true;
+          if (j < sorted_idx) {
+            // If the dependency is already before the dependant module, no swapping required
+            break;
+          }
+
+          Module temp_module = modules[sorted_idx];
+          modules[sorted_idx] = modules[j];
+          modules[j] = temp_module;
+          swapped = true;
+          break;
+        }
+      }
+
+      if (!found) {
+        fprintf(stderr, "Unable to find module %s required in module %s\n", includes->elements[i].module_name,
+                modules[sorted_idx].name);
+        return 1;
+      }
+
+      if (!swapped) {
+        break;
+      }
+    }
+
+    if (!swapped) {
+      sorted_idx++;
+    }
+  }
+
   return 0;
 }
 
@@ -86,4 +150,13 @@ unsigned char analyse_parameters(SemaState *state, Fields *parameters) {
     }
   }
   return 0;
+}
+
+bool depends_on_module(const char *module_name, const Includes *includes) {
+  for (size_t i = 0; i < includes->count; i++) {
+    if (strcmp(includes->elements[i].module_name, module_name) == 0) {
+      return true;
+    }
+  }
+  return false;
 }

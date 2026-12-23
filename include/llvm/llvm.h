@@ -22,7 +22,6 @@ struct IRState {
  * All LLVM state is cleaned up as part of this function, no additional cleanup neccessary
  * Returns 0 on success, 1 on error
  */
-unsigned char module_to_object_file(const Module *module, const char *module_name, const char *file_name,
-                                    bool llvm_debug);
+unsigned char module_to_object_file(const Module *module, const char *file_name, bool llvm_debug);
 
 #endif // _LLVM_H_

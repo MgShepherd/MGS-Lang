@@ -23,13 +23,21 @@ unsigned char compile_files_to_modules(Module *modules, char **file_paths, size_
       return 1;
     }
 
+    // TODO: Using the file name as the module name may cause conflicts, may be better to define the module name in the
+    // program
+    modules[i].name = file_name_from_path(file_paths[i]);
+    if (modules[i].name == NULL) {
+      fprintf(stderr, "Failed to get extract module name from file path\n");
+      free(file_data);
+      return 1;
+    }
+
     if (lexer_process_tokens(&modules[i].tokens, file_data) != 0) {
       fprintf(stderr, "Failed to convert file input into tokens\n");
       free(file_data);
       return 1;
     }
 
-    // TODO: Now that tokens are part of the module itself, they may not need to be passed as a separate parameter here
     if (parse_module(&modules[i]) != 0) {
       fprintf(stderr, "Failed to convert processed tokens into a module\n");
       free(file_data);
@@ -43,6 +51,11 @@ unsigned char compile_files_to_modules(Module *modules, char **file_paths, size_
 }
 
 unsigned char analyse_modules(Module *modules, size_t num_modules) {
+  if (sort_modules(modules, num_modules) != 0) {
+    fprintf(stderr, "Failed to sort modules\n");
+    return 1;
+  }
+
   for (size_t i = 0; i < num_modules; i++) {
     if (analyse_module(&modules[i]) != 0) {
       fprintf(stderr, "Failed to analyse module structure\n");
@@ -53,19 +66,11 @@ unsigned char analyse_modules(Module *modules, size_t num_modules) {
 }
 
 unsigned char compile_module_to_object_file(const Module *module, const char *object_file_path, bool llvm_debug) {
-  char *file_name = file_name_from_path(object_file_path);
-  if (file_name == NULL) {
-    fprintf(stderr, "Failed to extract file name from input file path\n");
-    return 1;
-  }
-
-  if (module_to_object_file(module, file_name, object_file_path, llvm_debug) != 0) {
+  if (module_to_object_file(module, object_file_path, llvm_debug) != 0) {
     fprintf(stderr, "Failed to build LLVM IR from module AST\n");
-    free(file_name);
     return 1;
   }
 
-  free(file_name);
   return 0;
 }
 

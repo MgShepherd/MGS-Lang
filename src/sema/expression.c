@@ -75,6 +75,8 @@ unsigned char analyse_term_expression(SemaState *state, TerminalExpr *term, cons
     return analyse_array_access(state, &term->item.t_union.array_access, expr_type);
   case TERM_STRING_LITERAL:
     return analyse_string_literal(state, &term->item.t_union.string_literal, expr_type);
+  case TERM_MODULE_ACCESS:
+    return analyse_module_access(state, &term->item.t_union.module_access, expr_type);
   default:
     assert(false);
   }
@@ -203,6 +205,7 @@ bool is_comptime(const Expression *expr) {
   case TERM_STRING_LITERAL:
     return true;
   case TERM_FUNC_CALL:
+  case TERM_MODULE_ACCESS:
   case TERM_IDENTIFIER:
   case TERM_ARRAY_ACCESS:
   case TERM_STRUCT_ACCESS:

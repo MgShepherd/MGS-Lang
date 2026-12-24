@@ -30,6 +30,9 @@ unsigned char convert_unsigned_int_to_lit(PrimitiveLiteral *primitive_lit, const
 unsigned char analyse_string_array_access(ArrayAccess *array_access, const DataType *expr_type,
                                           const Identifier *ident);
 
+unsigned char analyse_func_call_internal(SemaState *state, const Function *func, const FunctionCall *func_call,
+                                         const DataType *expr_type);
+
 unsigned char analyse_func_call(SemaState *state, const FunctionCall *func_call, const DataType *expr_type) {
   const Function *func = get_function(&state->module->functions, func_call->name);
   if (func == NULL) {
@@ -37,24 +40,7 @@ unsigned char analyse_func_call(SemaState *state, const FunctionCall *func_call,
     return 1;
   }
 
-  if (func_call->parameters.count != func->parameters.count) {
-    fprintf(stderr, "Mismatched number of parameters in function call, expected %zu, got %zu\n", func->parameters.count,
-            func_call->parameters.count);
-    return 1;
-  }
-
-  for (size_t i = 0; i < func_call->parameters.count; i++) {
-    if (analyse_expression(state, &func_call->parameters.elements[i], &func->parameters.elements[i].d_type) != 0) {
-      fprintf(stderr, "Failed to analyse parameter expression\n");
-      return 1;
-    }
-  }
-
-  if (!do_data_types_match(&func->return_type, expr_type)) {
-    fprintf(stderr, "Function %s does not return expected type %s\n", func->name, d_type_to_string(expr_type));
-    return 1;
-  }
-  return 0;
+  return analyse_func_call_internal(state, func, func_call, expr_type);
 }
 
 unsigned char analyse_ident_key(SemaState *state, IdentifierKey *ident_key, const DataType *expr_type) {
@@ -303,6 +289,23 @@ unsigned char analyse_numeric_literal(PrimitiveLiteral *numeric_lit, bool is_neg
   return result;
 }
 
+unsigned char analyse_module_access(SemaState *state, ModuleAccess *module_access, const DataType *expr_type) {
+  const Module *module = get_module(&state->module->includes, module_access->module_name);
+  if (module == NULL) {
+    fprintf(stderr, "Undefined module: %s\n", module_access->module_name);
+    return 1;
+  }
+
+  const Function *func = get_function(&module->functions, module_access->function_call.name);
+  if (func == NULL) {
+    fprintf(stderr, "Undefined function %s in module %s\n", module_access->function_call.name,
+            module_access->module_name);
+    return 1;
+  }
+
+  return analyse_func_call_internal(state, func, &module_access->function_call, expr_type);
+}
+
 unsigned char convert_signed_int_to_lit(PrimitiveLiteral *primitive_lit, const char *int_str) {
   assert(primitive_lit->d_type->d_kind == D_PRIMITIVE);
 
@@ -520,6 +523,29 @@ unsigned char analyse_string_array_access(ArrayAccess *array_access, const DataT
   array_access->ident_key.scope = ident->scope;
   // String items are always constant
   array_access->variable = false;
+
+  return 0;
+}
+
+unsigned char analyse_func_call_internal(SemaState *state, const Function *func, const FunctionCall *func_call,
+                                         const DataType *expr_type) {
+  if (func_call->parameters.count != func->parameters.count) {
+    fprintf(stderr, "Mismatched number of parameters in function call, expected %zu, got %zu\n", func->parameters.count,
+            func_call->parameters.count);
+    return 1;
+  }
+
+  for (size_t i = 0; i < func_call->parameters.count; i++) {
+    if (analyse_expression(state, &func_call->parameters.elements[i], &func->parameters.elements[i].d_type) != 0) {
+      fprintf(stderr, "Failed to analyse parameter expression\n");
+      return 1;
+    }
+  }
+
+  if (!do_data_types_match(&func->return_type, expr_type)) {
+    fprintf(stderr, "Function %s does not return expected type %s\n", func->name, d_type_to_string(expr_type));
+    return 1;
+  }
 
   return 0;
 }

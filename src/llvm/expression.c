@@ -1,6 +1,7 @@
 #include "parsing/data_type.h"
 #include "parsing/expression.h"
 #include "parsing/type.h"
+#include "sema/utils.h"
 #include "llvm-c/Core.h"
 #include "llvm-c/Types.h"
 #include "llvm/expression.h"
@@ -33,6 +34,8 @@ LLVMValueRef build_struct_access(IRState *state, const StructAccess *struct_acce
 LLVMValueRef build_array_literal(IRState *state, const ArrayLiteral *array_lit, bool store, bool is_comptime);
 LLVMValueRef build_string_literal(IRState *state, const StringLiteral *string_lit, bool store);
 LLVMValueRef build_array_access(IRState *state, const ArrayAccess *array_access, bool store);
+LLVMValueRef build_module_access(IRState *state, const ModuleAccess *module_access, const LLVMTypeRef d_type,
+                                 bool store);
 
 void build_comptime_array_literal(IRState *state, const ArrayLiteral *array_lit, LLVMTypeRef array_type,
                                   LLVMTypeRef element_type, LLVMValueRef out_ptr);
@@ -45,6 +48,10 @@ void build_non_comptime_struct_literal(IRState *state, const StructLiteral *stru
 
 LLVMValueRef build_reference(IRState *state, const UnaryExpr *unary, const LLVMTypeRef d_type, bool store);
 LLVMValueRef build_dereference(IRState *state, const UnaryExpr *unary, const LLVMTypeRef d_type, bool store);
+
+// TODO: Is there a better name for this (and the sema version)
+LLVMValueRef build_func_call_internal(IRState *state, const Function *func, const FunctionCall *func_call,
+                                      const LLVMTypeRef d_type, bool store);
 
 int get_type_num_bytes(const DataType *d_type);
 
@@ -88,6 +95,9 @@ LLVMValueRef build_terminal_expr(IRState *state, const TerminalExpr *term, const
     break;
   case TERM_STRING_LITERAL:
     result = build_string_literal(state, &term->item.t_union.string_literal, store);
+    break;
+  case TERM_MODULE_ACCESS:
+    result = build_module_access(state, &term->item.t_union.module_access, d_type, store);
     break;
   default:
     assert(false);
@@ -236,30 +246,10 @@ LLVMValueRef build_identifier(const IRState *state, const IdentifierKey *ident_k
 }
 
 LLVMValueRef build_func_call(IRState *state, const FunctionCall *func_call, const LLVMTypeRef d_type, bool store) {
-  const Function *func = load_function(state, func_call->name);
+  const Function *func = load_function(&state->module->functions, &state->libc_funcs, func_call->name);
   assert(func != NULL);
 
-  LLVMValueRef params[func->parameters.count];
-  for (size_t i = 0; i < func->parameters.count; i++) {
-    params[i] = build_expression(state, &func_call->parameters.elements[i], func->param_types[i], false);
-  }
-
-  const char *name = func_call->name;
-  LLVMValueRef func_result;
-  if (d_type != LLVMVoidTypeInContext(state->context)) {
-    func_result = LLVMBuildCall2(state->builder, func->func_type, func->ptr, params, func->parameters.count, name);
-  } else {
-    // Void functions cannot have a name assignment since they don't return a value
-    func_result = LLVMBuildCall2(state->builder, func->func_type, func->ptr, params, func->parameters.count, "");
-  }
-
-  if (!store) {
-    return func_result;
-  }
-
-  LLVMValueRef ptr = LLVMBuildAlloca(state->builder, d_type, "alloc_func");
-  LLVMBuildStore(state->builder, func_result, ptr);
-  return ptr;
+  return build_func_call_internal(state, func, func_call, d_type, store);
 }
 
 LLVMValueRef build_struct_literal(IRState *state, const StructLiteral *struct_lit, bool store, bool is_comptime) {
@@ -416,6 +406,27 @@ LLVMValueRef build_struct_access(IRState *state, const StructAccess *struct_acce
   return ptr;
 }
 
+LLVMValueRef build_module_access(IRState *state, const ModuleAccess *module_access, const LLVMTypeRef d_type,
+                                 bool store) {
+  const Module *module = get_module(&state->module->includes, module_access->module_name);
+  assert(module != NULL);
+
+  Function *func = load_function(&module->functions, &state->libc_funcs, module_access->function_call.name);
+  assert(func != NULL);
+
+  // We must update all the function types to be relevant to this context, not the initial module context
+  LLVMTypeRef return_type = get_type(state, &func->return_type);
+
+  for (size_t i = 0; i < func->parameters.count; i++) {
+    func->param_types[i] = get_type(state, &func->parameters.elements[i].d_type);
+  }
+  func->func_type = LLVMFunctionType(return_type, func->param_types, func->parameters.count, false);
+  func->ptr = LLVMAddFunction(state->llvm_module, func->name, func->func_type);
+
+  LLVMValueRef result = build_func_call_internal(state, func, &module_access->function_call, d_type, store);
+  return result;
+}
+
 void build_comptime_array_literal(IRState *state, const ArrayLiteral *array_lit, LLVMTypeRef array_type,
                                   LLVMTypeRef element_type, LLVMValueRef out_ptr) {
   LLVMValueRef values[array_lit->items.count];
@@ -555,4 +566,29 @@ LLVMValueRef build_dereference(IRState *state, const UnaryExpr *unary, const LLV
   LLVMValueRef new_mem_location = LLVMBuildAlloca(state->builder, d_type, "new_mem_location");
   LLVMBuildStore(state->builder, dereferenced, new_mem_location);
   return new_mem_location;
+}
+
+LLVMValueRef build_func_call_internal(IRState *state, const Function *func, const FunctionCall *func_call,
+                                      const LLVMTypeRef d_type, bool store) {
+  LLVMValueRef params[func->parameters.count];
+  for (size_t i = 0; i < func->parameters.count; i++) {
+    params[i] = build_expression(state, &func_call->parameters.elements[i], func->param_types[i], false);
+  }
+
+  const char *name = func_call->name;
+  LLVMValueRef func_result;
+  if (d_type != LLVMVoidTypeInContext(state->context)) {
+    func_result = LLVMBuildCall2(state->builder, func->func_type, func->ptr, params, func->parameters.count, name);
+  } else {
+    // Void functions cannot have a name assignment since they don't return a value
+    func_result = LLVMBuildCall2(state->builder, func->func_type, func->ptr, params, func->parameters.count, "");
+  }
+
+  if (!store) {
+    return func_result;
+  }
+
+  LLVMValueRef ptr = LLVMBuildAlloca(state->builder, d_type, "alloc_func");
+  LLVMBuildStore(state->builder, func_result, ptr);
+  return ptr;
 }

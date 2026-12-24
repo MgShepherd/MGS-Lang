@@ -21,6 +21,7 @@ unsigned char parse_expression_list(Expressions *expressions, ParseState *state,
 unsigned char parse_field_assignments(FieldAssignments *field_assignments, ParseState *state);
 unsigned char parse_struct_literal(StructLiteral *struct_lit, ParseState *state);
 unsigned char parse_array_literal(ArrayLiteral *array_lit, ParseState *state);
+unsigned char parse_module_access(ModuleAccess *module_access, ParseState *state);
 void terminal_expression_free(TerminalExpr *term);
 
 // TODO: Improve terminal name for complex types
@@ -70,6 +71,11 @@ char *get_terminal_name(const Terminal *term) {
     const char *string_lit_name = "STRING";
     buffer = malloc(sizeof(char) * strlen(string_lit_name));
     strcpy(buffer, string_lit_name);
+    break;
+  case TERM_MODULE_ACCESS:
+    const char *module_access_name = "MODULE_ACCESS";
+    buffer = malloc(sizeof(char) * strlen(module_access_name));
+    strcpy(buffer, module_access_name);
     break;
   case T_NONE:
     assert(false);
@@ -229,6 +235,14 @@ unsigned char parse_terminal_expr(TerminalExpr *term, ParseState *state) {
         return 1;
       }
       term->item.t_type = TERM_ARRAY_ACCESS;
+      return 0;
+    }
+
+    if (after_type == T_MODULE_ACCESSOR) {
+      if (parse_module_access(&term->item.t_union.module_access, state) != 0) {
+        return 1;
+      }
+      term->item.t_type = TERM_MODULE_ACCESS;
       return 0;
     }
 
@@ -470,4 +484,19 @@ unsigned char parse_struct_access(StructAccess *struct_acc, ParseState *state) {
   struct_acc->num_field_nestings = num_nestings;
 
   return 0;
+}
+
+unsigned char parse_module_access(ModuleAccess *module_access, ParseState *state) {
+  const Token *name_tok = expect_next(T_IDENTIFIER, state);
+  // This has already been checked as part of the calling function
+  assert(name_tok != NULL && name_tok->item != NULL);
+
+  module_access->module_name = name_tok->item;
+
+  if (expect_next(T_MODULE_ACCESSOR, state) == NULL) {
+    fprintf(stderr, "Expected module accessor after identifier for module access expression\n");
+    return 1;
+  }
+
+  return parse_func_call(&module_access->function_call, state);
 }

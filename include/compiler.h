@@ -11,25 +11,24 @@ typedef struct {
 } CompilerInput;
 
 /**
- * compile_module_to_object_file will take a compiled module and perform all llvm steps to generate a object
+ * module_to_object_file will take a compiled module and perform all llvm steps to generate a object
  * file
  *
  * @param module           - The compiled module to convert to object file
  * @param object_file_path - The location to write the generated object file to
  * @param llvm_debug       - Whether to output the generated LLVM module to stdout for debugging purposese
  */
-unsigned char compile_module_to_object_file(const Module *module, const char *object_file_path, bool llvm_debug);
+unsigned char module_to_object_file(const Module *module, const char *object_file_path, bool llvm_debug);
 
 /**
- * compile_file_to_module will take an array of modules and file_paths, and will convert each file into a module
+ * parse_modules will take an array of modules, and will parse each one
  * Outputted modules will still need to be passed through semantic analysis before it can provided to LLVM
  *
- * @param modules        - The array of output modules
- * @param file_paths     - The array of input file paths
- * @param num_file_paths - The number of file path inputs - should match the number of modules
+ * @param modules        - The array of  modules
+ * @param num_modules    - The number of modules to compile - should match the number of elements in the array
  * @return               - 0 on success, 1 on error
  */
-unsigned char compile_files_to_modules(Module *modules, char **file_path, size_t num_file_paths);
+unsigned char parse_modules(Module *modules, size_t num_modules);
 
 /**
  * analyse_modules expected already parsed modules and will perform semantic analysis on them

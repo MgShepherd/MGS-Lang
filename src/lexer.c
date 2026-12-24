@@ -261,6 +261,11 @@ unsigned char process_symbol_token(Token *token, const char *input, size_t input
     token->t_type = T_EQUALS;
     break;
   case ':':
+    if (*idx + 1 < input_len && input[*idx + 1] == ':') {
+      *idx += 1;
+      token->t_type = T_MODULE_ACCESSOR;
+      break;
+    }
     token->t_type = T_COLON;
     break;
   case '+':

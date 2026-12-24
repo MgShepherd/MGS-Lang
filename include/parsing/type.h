@@ -50,6 +50,7 @@
   X(TERM_STRUCT_LITERAL)                                                                                               \
   X(TERM_STRUCT_ACCESS)                                                                                                \
   X(TERM_ARRAY_LITERAL)                                                                                                \
+  X(TERM_MODULE_ACCESS)                                                                                                \
   X(TERM_STRING_LITERAL)                                                                                               \
   X(TERM_ARRAY_ACCESS)                                                                                                 \
   X(TERM_FUNC_CALL)
@@ -105,6 +106,8 @@ typedef struct TypeDefinition TypeDefinition;
 typedef struct DataType DataType;
 typedef struct Statement Statement;
 typedef struct AssignmentOutput AssignmentOutput;
+typedef struct Module Module;
+typedef struct TerminalExpr TerminalExpr;
 
 typedef union {
   int8_t i8;
@@ -233,6 +236,11 @@ typedef struct {
 } StringLiteral;
 
 typedef struct {
+  const char *module_name;
+  FunctionCall function_call;
+} ModuleAccess;
+
+typedef struct {
   PrimitiveLiteral primitive_literal;
   IdentifierKey ident_key;
   FunctionCall func_call;
@@ -241,6 +249,7 @@ typedef struct {
   ArrayLiteral array_literal;
   StringLiteral string_literal;
   ArrayAccess array_access;
+  ModuleAccess module_access;
 } TerminalUnion;
 
 typedef struct {
@@ -248,10 +257,10 @@ typedef struct {
   TerminalType t_type;
 } Terminal;
 
-typedef struct {
+struct TerminalExpr {
   Terminal item;
   const Token *sign;
-} TerminalExpr;
+};
 
 typedef struct {
   TerminalExpr lhs;
@@ -414,6 +423,8 @@ typedef struct {
 
 typedef struct {
   char *module_name;
+  // Will be populated as part of sema
+  Module *module_ref;
 } Include;
 
 typedef struct {
@@ -434,8 +445,9 @@ typedef struct {
   size_t capacity;
 } Identifiers;
 
-typedef struct {
+struct Module {
   char *name;
+  char *file_path;
   // Tokens are stored as part of the module since many types store references to items in the tokens
   Tokens tokens;
   // TODO: Really these should become fixed arrays that they they can't be accidently re-allocated after parsing
@@ -447,7 +459,7 @@ typedef struct {
   // This is needed since we have a single global array type, which we only want to define if the module actually uses
   // arrays
   bool requires_array_type;
-} Module;
+};
 
 typedef struct {
   const Tokens *tokens;

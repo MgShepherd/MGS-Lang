@@ -35,6 +35,7 @@
   X(T_RIGHT_CURLY)                                                                                                     \
   X(T_LEFT_SQUARE)                                                                                                     \
   X(T_RIGHT_SQUARE)                                                                                                    \
+  X(T_MODULE_ACCESSOR)                                                                                                 \
   X(T_EQUALS)                                                                                                          \
   X(T_COLON)                                                                                                           \
   X(T_PLUS)                                                                                                            \

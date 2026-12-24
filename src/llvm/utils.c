@@ -27,16 +27,16 @@ const Identifier *load_identifier(const Identifiers *identifiers, const Identifi
   return NULL;
 }
 
-const Function *load_function(const IRState *state, const char *identifier) {
-  for (size_t i = 0; i < state->module->functions.count; i++) {
-    if (strcmp(state->module->functions.elements[i].name, identifier) == 0) {
-      return &state->module->functions.elements[i];
+Function *load_function(const Functions *funcs, const Functions *libc_funcs, const char *identifier) {
+  for (size_t i = 0; i < funcs->count; i++) {
+    if (strcmp(funcs->elements[i].name, identifier) == 0) {
+      return &funcs->elements[i];
     }
   }
 
-  for (size_t i = 0; i < state->external_funcs.count; i++) {
-    if (strcmp(state->external_funcs.elements[i].name, identifier) == 0) {
-      return &state->external_funcs.elements[i];
+  for (size_t i = 0; i < libc_funcs->count; i++) {
+    if (strcmp(libc_funcs->elements[i].name, identifier) == 0) {
+      return &libc_funcs->elements[i];
     }
   }
 

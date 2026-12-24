@@ -20,6 +20,8 @@ unsigned char analyse_string_literal(SemaState *state, StringLiteral *string_lit
 
 unsigned char analyse_array_access(SemaState *state, ArrayAccess *array_access, const DataType *expr_type);
 
+unsigned char analyse_module_access(SemaState *state, ModuleAccess *module_access, const DataType *expr_type);
+
 unsigned char analyse_numeric_literal(PrimitiveLiteral *numeric_lit, bool is_negative, const DataType *expr_type);
 
 #endif // _SEMA_TERMINAL_H_

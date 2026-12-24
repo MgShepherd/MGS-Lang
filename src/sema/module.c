@@ -107,6 +107,18 @@ unsigned char sort_modules(Module *modules, size_t num_modules) {
     }
   }
 
+  // TOOD: This is ineffiecient as we have another nested loop, can this be improved
+  // Needing todo this afer sorting the modules in order to ensure the references are correct
+  for (size_t i = 0; i < num_modules; i++) {
+    for (size_t j = 0; j < modules[i].includes.count; j++) {
+      for (size_t k = 0; k < num_modules; k++) {
+        if (strcmp(modules[i].includes.elements[j].module_name, modules[k].name) == 0) {
+          modules[i].includes.elements[j].module_ref = &modules[k];
+        }
+      }
+    }
+  }
+
   return 0;
 }
 

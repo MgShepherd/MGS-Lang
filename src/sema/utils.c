@@ -22,6 +22,16 @@ const Identifier *get_identifier(const SemaState *state, const char *name) {
   return NULL;
 }
 
+const Module *get_module(const Includes *includes, const char *name) {
+  for (size_t i = 0; i < includes->count; i++) {
+    if (strcmp(includes->elements[i].module_name, name) == 0) {
+      return includes->elements[i].module_ref;
+    }
+  }
+
+  return NULL;
+}
+
 const Function *get_function(const Functions *functions, const char *name) {
   for (size_t i = 0; i < functions->count; i++) {
     if (strcmp(functions->elements[i].name, name) == 0) {

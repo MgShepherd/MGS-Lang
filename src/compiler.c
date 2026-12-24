@@ -13,19 +13,19 @@
 
 unsigned char objs_to_executable(char **input_files, size_t num_files, const char *output_file);
 
-unsigned char compile_files_to_modules(Module *modules, char **file_paths, size_t num_file_paths) {
-  for (size_t i = 0; i < num_file_paths; i++) {
+unsigned char parse_modules(Module *modules, size_t num_modules) {
+  for (size_t i = 0; i < num_modules; i++) {
     modules[i].tokens.elements = NULL;
 
-    char *file_data = read_file(file_paths[i]);
+    char *file_data = read_file(modules[i].file_path);
     if (file_data == NULL) {
-      fprintf(stderr, "Failed to read file %s\n", file_paths[i]);
+      fprintf(stderr, "Failed to read file %s\n", modules[i].file_path);
       return 1;
     }
 
     // TODO: Using the file name as the module name may cause conflicts, may be better to define the module name in the
     // program
-    modules[i].name = file_name_from_path(file_paths[i]);
+    modules[i].name = file_name_from_path(modules[i].file_path);
     if (modules[i].name == NULL) {
       fprintf(stderr, "Failed to get extract module name from file path\n");
       free(file_data);
@@ -65,8 +65,9 @@ unsigned char analyse_modules(Module *modules, size_t num_modules) {
   return 0;
 }
 
-unsigned char compile_module_to_object_file(const Module *module, const char *object_file_path, bool llvm_debug) {
-  if (module_to_object_file(module, object_file_path, llvm_debug) != 0) {
+unsigned char module_to_object_file(const Module *module, const char *object_file_path, bool llvm_debug) {
+  printf("Generating object file for module %s with file path %s\n", module->name, module->file_path);
+  if (module_llvm_generation(module, object_file_path, llvm_debug) != 0) {
     fprintf(stderr, "Failed to build LLVM IR from module AST\n");
     return 1;
   }

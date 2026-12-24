@@ -28,11 +28,12 @@ int main(int argc, char **argv) {
   Module modules[args.num_files];
   for (size_t i = 0; i < args.num_files; i++) {
     object_file_paths[i] = NULL;
+    modules[i].file_path = args.file_paths[i];
     module_init(&modules[i]);
   }
 
-  if (compile_files_to_modules(modules, args.file_paths, args.num_files) != 0) {
-    fprintf(stderr, "Failed to compile files into modules\n");
+  if (parse_modules(modules, args.num_files) != 0) {
+    fprintf(stderr, "Failed to parse modules\n");
     cmd_args_free(&args);
     return 1;
   }
@@ -45,12 +46,12 @@ int main(int argc, char **argv) {
 
   // TODO: Checking that exactly one module has a main function defined
   for (size_t i = 0; i < args.num_files; i++) {
-    object_file_paths[i] = build_object_file_path(args.file_paths[i]);
+    object_file_paths[i] = build_object_file_path(modules[i].file_path);
     if (object_file_paths[i] == NULL) {
       return 1;
     }
 
-    if (compile_module_to_object_file(&modules[i], object_file_paths[i], args.llvm_debug) != 0) {
+    if (module_to_object_file(&modules[i], object_file_paths[i], args.llvm_debug) != 0) {
       free_modules(modules, args.num_files);
       cmd_args_free(&args);
       free_file_paths(object_file_paths, args.num_files);

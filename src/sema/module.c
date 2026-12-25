@@ -153,12 +153,19 @@ unsigned char analyse_parameters(SemaState *state, Fields *parameters) {
     ident->scope = state->scopes.elements[state->scopes.count - 1];
 
     // Always set array parameters to have -1 length so runtime bounds checks will be added
+    // TODO: These two checks should be part of analysing data type
     if (param->d_type.d_kind == D_ARRAY) {
       param->d_type.d_union.a_type.length = -1;
       ident->d_type.d_union.a_type.length = -1;
+      if (!state->requires_array_type) {
+        state->requires_array_type = true;
+      }
     } else if (param->d_type.d_kind == D_STRING) {
       param->d_type.d_union.str_type.length = -1;
       ident->d_type.d_union.str_type.length = -1;
+      if (!state->requires_array_type) {
+        state->requires_array_type = true;
+      }
     }
   }
   return 0;

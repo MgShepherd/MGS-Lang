@@ -76,51 +76,54 @@ func processTestFile(basePath string, testFile File) ([]test.Test, error) {
 
 	tests := []test.Test{}
 	var currentTest test.Test
-	var currentTestBody strings.Builder
+	var currentModule strings.Builder
 
-	for lineNum, nextLine := range strings.Split(string(data), "\n") {
+	for _, nextLine := range strings.Split(string(data), "\n") {
 		nextLine := strings.TrimSpace(nextLine)
 
-		if len(nextLine) >= directiveOpeningSymbolLen && nextLine[:directiveOpeningSymbolLen] == "--" {
-			if currentTestBody.Len() > 0 {
-				currentTest.Body = currentTestBody.String()
-				if len(currentTest.Body) == 0 {
-					return []test.Test{}, fmt.Errorf("invalid empty body provided for test \"%s\" at line %d", *currentTest.Name, lineNum+1)
-				}
+		// When we hit a test directive, this means we are processing a new test and must add the previous test
+		if isTestDirective(nextLine) && currentModule.Len() > 0 {
+			currentTest.Modules = append(currentTest.Modules, currentModule.String())
+			tests = append(tests, currentTest)
+			currentModule.Reset()
+			currentTest = test.Test{}
+		}
 
-				tests = append(tests, currentTest)
-				currentTestBody.Reset()
-				currentTest = test.Test{}
-			}
-
-			if err := processDirectiveLine(&currentTest, nextLine, testFile.Name()); err != nil {
-				return []test.Test{}, errors.Join(fmt.Errorf("invalid test structure in file %s at line %d", testFile.Name(), lineNum+1), err)
-			}
-		} else if len(nextLine) > 0 {
-			if _, err := currentTestBody.WriteString(nextLine); err != nil {
-				return []test.Test{}, errors.Join(fmt.Errorf("failed to append line to test body"), err)
-			}
-			if _, err = currentTestBody.WriteRune('\n'); err != nil {
-				return []test.Test{}, errors.Join(fmt.Errorf("failed to append newline to test body"), err)
-			}
+		if err := processLine(&currentTest, &currentModule, nextLine, testFile.Name()); err != nil {
+			return []test.Test{}, err
 		}
 	}
 
 	// Process last test in the file
-	if currentTest.IsHeaderFilled() && currentTestBody.Len() != 0 {
-		currentTest.Body = currentTestBody.String()
+	if currentModule.Len() != 0 {
+		currentTest.Modules = append(currentTest.Modules, currentModule.String())
 		tests = append(tests, currentTest)
-		currentTest = test.Test{}
-	}
-
-	if !currentTest.IsHeaderEmpty() {
-		return []test.Test{}, fmt.Errorf("partially completed test block at end of file")
 	}
 
 	return tests, nil
 }
 
-func processDirectiveLine(t *test.Test, directiveLine, fileName string) error {
+func processLine(currentTest *test.Test, currentModule *strings.Builder, line, fileName string) error {
+	if len(line) >= directiveOpeningSymbolLen && line[:directiveOpeningSymbolLen] == "--" {
+		return processDirectiveLine(currentTest, currentModule, line, fileName)
+	}
+
+	if len(line) <= 0 {
+		return nil
+	}
+
+	if _, err := currentModule.WriteString(line); err != nil {
+		return errors.Join(fmt.Errorf("failed to append line to test body"), err)
+	}
+
+	if _, err := currentModule.WriteRune('\n'); err != nil {
+		return errors.Join(fmt.Errorf("failed to append newline to test body"), err)
+	}
+
+	return nil
+}
+
+func processDirectiveLine(t *test.Test, currentModule *strings.Builder, directiveLine, fileName string) error {
 	elements := strings.Fields(directiveLine)
 	if len(elements) < directiveMinComponents {
 		return fmt.Errorf("no directive provided after -- in test header")
@@ -135,6 +138,8 @@ func processDirectiveLine(t *test.Test, directiveLine, fileName string) error {
 		return processCompilationErrorDirective(t, elements)
 	case "EXPECTED_STDOUT":
 		return processStdoutDirective(t, elements)
+	case "MODULE":
+		return processModuleDirective(t, currentModule, elements)
 	default:
 		return fmt.Errorf("unknown directive: %s", elements[1])
 	}
@@ -212,4 +217,28 @@ func processStdoutDirective(t *test.Test, elements []string) error {
 	t.StdoutOutput = new(strings.Join(elements[msgStartIdx:], " "))
 
 	return nil
+}
+
+func processModuleDirective(t *test.Test, currentModule *strings.Builder, elements []string) error {
+	if len(elements) > directiveMinComponents {
+		return errors.New("module directive should only include MODULE keyword")
+	}
+
+	if currentModule.Len() <= 0 {
+		return errors.New("module directive found when existing module is empty")
+	}
+
+	t.Modules = append(t.Modules, currentModule.String())
+	currentModule.Reset()
+
+	return nil
+}
+
+func isTestDirective(line string) bool {
+	fields := strings.Fields(line)
+	if len(fields) <= directiveMinComponents || fields[0] != "--" {
+		return false
+	}
+
+	return fields[1] == "TEST"
 }

@@ -61,12 +61,22 @@ func main() {
 }
 
 func setupAndRunTest(t *test.Test) error {
-	tempFile, err := os.CreateTemp("", "*.mgs")
-	if err != nil {
-		return errors.Join(errors.New("failed to create temporary file for test"), err)
-	}
-	defer tempFile.Close()
-	defer os.Remove(tempFile.Name())
+	tempFiles := make([]*os.File, len(t.Modules))
 
-	return t.Run(tempFile)
+	var err error
+	for i := range tempFiles {
+		tempFiles[i], err = os.CreateTemp("", "*.mgs")
+		if err != nil {
+			return errors.Join(errors.New("failed to create temporary file for test"), err)
+		}
+	}
+
+	defer func() {
+		for _, file := range tempFiles {
+			file.Close()
+			os.Remove(file.Name())
+		}
+	}()
+
+	return t.Run(tempFiles)
 }

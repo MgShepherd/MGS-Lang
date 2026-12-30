@@ -354,7 +354,6 @@ unsigned char generate_object_file(const IRState *state, const char *file_name) 
 }
 
 void dispose_ir_state(IRState *state) {
-  printf("Disposing IR state\n");
   for (size_t i = 0; i < state->libc_funcs.count; i++) {
     function_free(&state->libc_funcs.elements[i]);
   }

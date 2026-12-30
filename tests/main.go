@@ -63,7 +63,7 @@ func main() {
 func setupAndRunTest(t *test.Test) error {
 	tempFile, err := os.CreateTemp("", "*.mgs")
 	if err != nil {
-		return errors.Join(errors.New("Failed to create temporary file for test\n"), err)
+		return errors.Join(errors.New("failed to create temporary file for test"), err)
 	}
 	defer tempFile.Close()
 	defer os.Remove(tempFile.Name())

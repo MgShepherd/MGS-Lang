@@ -23,15 +23,6 @@ unsigned char parse_modules(Module *modules, size_t num_modules) {
       return 1;
     }
 
-    // TODO: Using the file name as the module name may cause conflicts, may be better to define the module name in the
-    // program
-    modules[i].name = file_name_from_path(modules[i].file_path);
-    if (modules[i].name == NULL) {
-      fprintf(stderr, "Failed to get extract module name from file path\n");
-      free(file_data);
-      return 1;
-    }
-
     if (lexer_process_tokens(&modules[i].tokens, file_data) != 0) {
       fprintf(stderr, "Failed to convert file input into tokens\n");
       free(file_data);

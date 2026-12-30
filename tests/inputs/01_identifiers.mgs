@@ -1,5 +1,7 @@
 -- TEST constant definition
 -- EXPECTED_STATUS_CODE 10
+module "main";
+
 main: func() -> i32 {
 	x: i32 = 10;
 	return x;
@@ -7,6 +9,8 @@ main: func() -> i32 {
 
 -- TEST variable definition and assignment
 -- EXPECTED_STATUS_CODE 23
+module "main";
+
 main: func() -> i32 {
 	x: var i32 = 10 + 12;
 	x = x + 1;
@@ -15,6 +19,8 @@ main: func() -> i32 {
 
 -- TEST identifiers defined with other identifiers
 -- EXPECTED_STATUS_CODE 20
+module "main";
+
 main: func() -> i32 {
 	x: var i32 = 10 + 12;
 	y: i32 = x - 2;
@@ -24,6 +30,8 @@ main: func() -> i32 {
 
 -- TEST boolean Identifiers
 -- EXPECTED_STATUS_CODE 20
+module "main";
+
 main: func() -> i32 {
 	my_bool: bool = true;
 	my_num: i32 = 20;
@@ -32,6 +40,8 @@ main: func() -> i32 {
 
 -- TEST variable redefined in multiple functions
 -- EXPECTED_STATUS_CODE 31
+module "main";
+
 example: func() -> void {
 	x: i32 = 10;
 }
@@ -44,12 +54,16 @@ main: func() -> i32 {
 
 -- TEST undefined variable in return
 -- EXPECTED_COMPILATION_ERROR Undefined variable: x
+module "main";
+
 main: func() -> i32 {
 	return x;
 }
 
 -- TEST undefined variable in assigment expression
 -- EXPECTED_COMPILATION_ERROR Undefined variable: y 
+module "main";
+
 main: func() -> i32 {
 	x: i32 = y + 10;
 	return x;
@@ -57,6 +71,8 @@ main: func() -> i32 {
 
 -- TEST variable defined in terms of itself
 -- EXPECTED_COMPILATION_ERROR Undefined variable: x
+module "main";
+
 main: func() -> i32 {
 	x: i32 = x + 10;
 	return x;
@@ -64,6 +80,8 @@ main: func() -> i32 {
 
 -- TEST assignment to undefined variable
 -- EXPECTED_COMPILATION_ERROR Undefined variable: x
+module "main";
+
 main: func() -> i32 {
 	x = 10;
 	return x;
@@ -71,6 +89,8 @@ main: func() -> i32 {
 
 -- TEST expression type does not match identifier type
 -- EXPECTED_COMPILATION_ERROR Boolean literal true used in non-boolean expression type: P_I32
+module "main";
+
 main: func() -> i32 {
 	x: i32 = true;
 	return x;
@@ -78,6 +98,8 @@ main: func() -> i32 {
 
 -- TEST expression with variable of incorrect type
 -- EXPECTED_COMPILATION_ERROR Variable y does not have expected type P_I32
+module "main";
+
 main: func() -> i32 {
 	y: bool = true;
 	x: i32 = 10 + y;
@@ -86,6 +108,8 @@ main: func() -> i32 {
 
 -- TEST single expression statement with none-void type
 -- EXPECTED_COMPILATION_ERROR Numeric literal 10 used in non-numerical expression type: P_VOID
+module "main";
+
 main: func() -> i32 {
 	10 + 12;
 	return x;
@@ -93,6 +117,8 @@ main: func() -> i32 {
 
 -- TEST variable definition with void datatype
 -- EXPECTED_COMPILATION_ERROR Cannot use void as datatype for variable
+module "main";
+
 test1: func() -> void {
 	y: i32 = 10;
 }
@@ -104,6 +130,8 @@ main: func() -> i32 {
 
 -- TEST out of scope variable is undefined
 -- EXPECTED_COMPILATION_ERROR Undefined variable: y
+module "main";
+
 test1: func() -> i32 {
 	y: i32 = 10;
 	return y;
@@ -116,6 +144,8 @@ main: func() -> i32 {
 
 -- TEST variable shadowing is not allowed
 -- EXPECTED_COMPILATION_ERROR Variable x shadows existing variable in scope
+module "main";
+
 main: func() -> i32 {
 	x: i32 = 10;
 	if 5 < 10 {

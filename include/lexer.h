@@ -22,6 +22,7 @@
   X(T_CHAR)                                                                                                            \
   X(T_STRING)                                                                                                          \
   X(T_INCLUDE)                                                                                                         \
+  X(T_MODULE)                                                                                                         \
   X(T_TRUE)                                                                                                            \
   X(T_FALSE)                                                                                                           \
   X(T_IDENTIFIER)                                                                                                      \

@@ -1,5 +1,7 @@
 -- TEST basic array definition and access
 -- EXPECTED_STATUS_CODE 12
+module "main";
+
 main: func() -> i64 {
   my_array: []i64 = [10, 12, 2];
 	return my_array[1];
@@ -7,6 +9,8 @@ main: func() -> i64 {
 
 -- TEST assigning to an array field
 -- EXPECTED_STATUS_CODE 23
+module "main";
+
 main: func() -> i64 {
   my_array: []var i64 = [10, 12, 2];
 	my_array[2] = 23;
@@ -15,6 +19,8 @@ main: func() -> i64 {
 
 -- TEST variable array allows changing the array data being pointed at
 -- EXPECTED_STATUS_CODE 7
+module "main";
+
 main: func() -> i64 {
   my_array: var []i64 = [10, 12, 2];
 	my_array = [9, 8, 7];
@@ -23,6 +29,8 @@ main: func() -> i64 {
 
 -- TEST variable that can both change elements and actual array
 -- EXPECTED_STATUS_CODE 5
+module "main";
+
 main: func() -> i64 {
   my_array: var []var i64 = [10, 12, 2];
 	my_array = [9, 8, 7];
@@ -32,6 +40,8 @@ main: func() -> i64 {
 
 -- TEST returning array from function
 -- EXPECTED_STATUS_CODE 2
+module "main";
+
 get_array: func() -> []i64 {
   return [1, 2, 3, 4, 5, 6];
 }
@@ -43,6 +53,8 @@ main: func() -> i64 {
 
 -- TEST getting length of array
 -- EXPECTED_STATUS_CODE 20
+module "main";
+
 main: func() -> i64 {
   my_array: []i64 = [1, 2, 3, 4, 5];
 	if my_array.length > 10 {
@@ -55,6 +67,8 @@ main: func() -> i64 {
 
 -- TEST passing array into function
 -- EXPECTED_STATUS_CODE 12
+module "main";
+
 get_second: func(my_arr: []i64) -> i64 {
   return my_arr[1];
 }
@@ -66,6 +80,8 @@ main: func() -> i64 {
 
 -- TEST returning arrays with different lengths from function
 -- EXPECTED_STATUS_CODE 5
+module "main";
+
 get_array: func() -> []i64 {
   if 10 > 9 {
 	  return [1, 2, 3, 4, 5];
@@ -81,6 +97,8 @@ main: func() -> i64 {
 -- TEST string type with element access
 -- EXPECTED_STATUS_CODE 21
 -- EXPECTED_STDOUT Hello World from MGS
+module "main";
+
 main: func() -> i64 {
   my_str: string = "Hello World from MGS\n";
   num_bytes: i64 = write(1, &my_str[0], my_str.length);
@@ -90,6 +108,8 @@ main: func() -> i64 {
 
 -- TEST passing string to function
 -- EXPECTED_STATUS_CODE 50
+module "main";
+
 get_first_char: func(my_str: string) -> char {
   return my_str[0];
 }
@@ -102,6 +122,8 @@ main: func() -> i64 {
 
 -- TEST Array access out of bounds from runtime check should exit with code 1
 -- EXPECTED_STATUS_CODE 1
+module "main";
+
 get_array: func() -> []i64 {
   if 10 < 9 {
 	  return [1, 2, 3, 4, 5];
@@ -116,6 +138,8 @@ main: func() -> i64 {
 
 -- TEST Array access out of bounds from function param should exit with code 1
 -- EXPECTED_STATUS_CODE 1
+module "main";
+
 get_fifth: func(my_arr: []i64) -> i64 {
 	return my_arr[4];
 }
@@ -127,6 +151,8 @@ main: func() -> i64 {
 
 -- TEST array type does not match function return type
 -- EXPECTED_COMPILATION_ERROR Expected type P_I64, got P_I32
+module "main";
+
 main: func() -> i64 {
   my_array: []i32 = [10, 12, 2];
 	return my_array[1];
@@ -134,6 +160,8 @@ main: func() -> i64 {
 
 -- TEST accessing out of bounds element
 -- EXPECTED_COMPILATION_ERROR Array index 3 out of bounds for length 3
+module "main";
+
 main: func() -> i64 {
   my_array: []i32 = [10, 12, 2];
 	my_array_2: []i32 = my_array;
@@ -142,6 +170,8 @@ main: func() -> i64 {
 
 -- TEST attempting to modify element of array of constants
 -- EXPECTED_COMPILATION_ERROR Attempted to modify element of constant array: my_array
+module "main";
+
 main: func() -> i64 {
   my_array: []i64 = [10, 12, 2];
 	my_array[1] = 10;
@@ -150,6 +180,8 @@ main: func() -> i64 {
 
 -- TEST attempting to modify array when elements are variable but array itself is not
 -- EXPECTED_COMPILATION_ERROR Attempted to modify constant: my_array
+module "main";
+
 main: func() -> i64 {
   my_array: []var i64 = [10, 12, 2];
 	my_array = [9, 8, 7];
@@ -158,6 +190,8 @@ main: func() -> i64 {
 
 -- TEST attempting to modify element when array is variable but elements are not
 -- EXPECTED_COMPILATION_ERROR Attempted to modify element of constant array: my_array
+module "main";
+
 main: func() -> i64 {
   my_array: var []i64 = [10, 12, 2];
 	my_array[1] = 10;
@@ -166,6 +200,8 @@ main: func() -> i64 {
 
 -- TEST Attempting to access a string element out of bounds
 -- EXPECTED_COMPILATION_ERROR Array index 20 out of bounds for string length 11
+module "main";
+
 main: func() -> u8 {
 	my_string: string = "Hello World";
 	my_char: char = my_string[20];
@@ -174,6 +210,8 @@ main: func() -> u8 {
 
 -- TEST Attempting to access a string element using wrong type
 -- EXPECTED_COMPILATION_ERROR Expected type P_U8, got P_CHAR
+module "main";
+
 main: func() -> u8 {
 	my_string: string = "Hello World";
 	my_char: u8 = my_string[10];
@@ -182,6 +220,8 @@ main: func() -> u8 {
 
 -- TEST Attempting to access a string element using wrong type
 -- EXPECTED_COMPILATION_ERROR Attempted to modify element of constant array: my_string
+module "main";
+
 main: func() -> u8 {
 	my_string: string = "Hello World";
 	my_string[10] = 'a';
@@ -190,6 +230,8 @@ main: func() -> u8 {
 
 -- TEST Attempting to assign a string to a char array
 -- EXPECTED_COMPILATION_ERROR Attempted to use array literal in non-array type
+module "main";
+
 main: func() -> u8 {
 	my_string: string = ['a', 'b', 'c', 'd'];
 	return 0;

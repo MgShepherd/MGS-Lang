@@ -1,0 +1,15 @@
+-- TEST no module name provided
+-- EXPECTED_COMPILATION_ERROR Expected module name definition
+main: func() -> i64 {
+  return 10;
+}
+
+-- TEST module name not the first statement in module
+-- EXPECTED_COMPILATION_ERROR Expected module name definition
+example: struct {};
+
+module "main";
+
+main: func() -> i64 {
+  return 10;
+}

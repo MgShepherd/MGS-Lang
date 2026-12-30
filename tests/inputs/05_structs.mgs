@@ -1,5 +1,7 @@
 -- TEST user defined struct type
 -- EXPECTED_STATUS_CODE 26
+module "main";
+
 Person: struct {
 	age: i64,
 	is_programmer: bool
@@ -15,6 +17,8 @@ main: func() -> i64 {
 
 -- TEST modifying struct field
 -- EXPECTED_STATUS_CODE 27
+module "main";
+
 Person: struct {
 	age: i64,
 	is_programmer: bool
@@ -32,6 +36,8 @@ main: func() -> i64 {
 
 -- TEST struct literal with fields in different order to definition
 -- EXPECTED_STATUS_CODE 30
+module "main";
+
 Person: struct {
 	age: i64,
 	is_programmer: bool
@@ -47,6 +53,8 @@ main: func() -> i64 {
 
 -- TEST returning struct from function
 -- EXPECTED_STATUS_CODE 70
+module "main";
+
 Person: struct {
 	age: i64,
 	is_programmer: bool
@@ -68,6 +76,8 @@ main: func() -> i64 {
 
 -- TEST passing struct to function
 -- EXPECTED_STATUS_CODE 26
+module "main";
+
 Person: struct {
 	age: i64,
 	is_programmer: bool
@@ -84,6 +94,8 @@ main: func() -> i64 {
 
 -- TEST returning struct literal directly from function
 -- EXPECTED_STATUS_CODE 70
+module "main";
+
 Person: struct {
 	age: i64,
 	is_programmer: bool
@@ -100,6 +112,8 @@ main: func() -> i64 {
 
 -- TEST modifying struct
 -- EXPECTED_STATUS_CODE 30
+module "main";
+
 Person: struct {
 	age: i64,
 	is_programmer: bool
@@ -125,6 +139,8 @@ main: func() -> i64 {
 
 -- TEST nested struct
 -- EXPECTED_STATUS_CODE 4
+module "main";
+
 Birthday: struct {
   day: i64,
 	month: i64,
@@ -153,6 +169,8 @@ main: func() -> i64 {
 
 -- TEST modifying nested field struct
 -- EXPECTED_STATUS_CODE 6
+module "main";
+
 Birthday: struct {
   day: i64,
 	month: i64,
@@ -183,6 +201,8 @@ main: func() -> i64 {
 
 -- TEST passing already defined struct as inner struct
 -- EXPECTED_STATUS_CODE 4
+module "main";
+
 Birthday: struct {
   day: i64,
 	month: i64,
@@ -213,6 +233,8 @@ main: func() -> i64 {
 
 -- TEST variable name with same name as struct field
 -- EXPECTED_STATUS_CODE 26
+module "main";
+
 Person: struct {
 	age: i64,
 	is_programmer: bool
@@ -231,6 +253,8 @@ main: func() -> i64 {
 
 -- TEST struct literal with missing fields
 -- EXPECTED_COMPILATION_ERROR Expected 2 fields in struct literal, got 1
+module "main";
+
 Person: struct {
 	age: i64,
 	is_programmer: bool
@@ -245,6 +269,8 @@ main: func() -> i64 {
 
 -- TEST struct literal with same field defined multiple times
 -- EXPECTED_COMPILATION_ERROR Field is_programmer provided multiple times in struct literal
+module "main";
+
 Person: struct {
 	age: i64,
 	is_programmer: bool
@@ -260,6 +286,8 @@ main: func() -> i64 {
 
 -- TEST struct literal with field that is not present in struct definition
 -- EXPECTED_COMPILATION_ERROR Field invalid is not present in struct Person
+module "main";
+
 Person: struct {
 	age: i64,
 	is_programmer: bool
@@ -275,6 +303,8 @@ main: func() -> i64 {
 
 -- TEST struct literal with invalid type for struct field
 -- EXPECTED_COMPILATION_ERROR Boolean literal false used in non-boolean expression type: P_I64
+module "main";
+
 Person: struct {
 	age: i64,
 	is_programmer: bool
@@ -290,6 +320,8 @@ main: func() -> i64 {
 
 -- TEST struct definition with the same field provided multiple times
 -- EXPECTED_COMPILATION_ERROR Field age provided multiple times in struct definition
+module "main";
+
 Person: struct {
 	age: i64,
 	age: bool,
@@ -302,6 +334,8 @@ main: func() -> i64 {
 
 -- TEST struct definition with void type as one of the fields
 -- EXPECTED_COMPILATION_ERROR Cannot use void as type for field in type definition
+module "main";
+
 Person: struct {
 	age: void,
 	is_programmer: bool
@@ -313,6 +347,8 @@ main: func() -> i64 {
 
 -- TEST struct access with field that is not present in struct
 -- EXPECTED_COMPILATION_ERROR Undefined field other for struct Person
+module "main";
+
 Person: struct {
 	age: i8,
 	is_programmer: bool
@@ -325,6 +361,8 @@ main: func() -> i64 {
 
 -- TEST struct access with field that does not match type
 -- EXPECTED_COMPILATION_ERROR Field is_programmer expected type P_I64, got P_BOOL
+module "main";
+
 Person: struct {
 	age: i8,
 	is_programmer: bool
@@ -338,6 +376,8 @@ main: func() -> i64 {
 
 -- TEST attempting to modify const struct field
 -- EXPECTED_COMPILATION_ERROR Attempted to modify constant: me
+module "main";
+
 Person: struct {
 	age: i8,
 	is_programmer: bool
@@ -351,6 +391,8 @@ main: func() -> i64 {
 
 -- TEST attempting to modify non-existant struct field
 -- EXPECTED_COMPILATION_ERROR Undefined field other for struct Person
+module "main";
+
 Person: struct {
 	age: i8,
 	is_programmer: bool
@@ -364,6 +406,8 @@ main: func() -> i64 {
 
 -- TEST attempting to use non-existant struct
 -- EXPECTED_COMPILATION_ERROR  Undefined type: Person
+module "main";
+
 main: func() -> i64 {
 	me: Person = { age = 26, is_programmer = true };
 	me.other = 27;

@@ -1,5 +1,7 @@
 -- TEST integer types
 -- EXPECTED_STATUS_CODE 101
+module "main";
+
 main: func() -> i64 {
 	my_i32: i32 = 100;
 	my_i64: i64 = 101;
@@ -10,6 +12,8 @@ main: func() -> i64 {
 
 -- TEST unsigned integer types
 -- EXPECTED_STATUS_CODE 101
+module "main";
+
 main: func() -> u64 {
 	my_u32: u32 = 100;
 	my_u64: u64 = 101;
@@ -20,6 +24,8 @@ main: func() -> u64 {
 
 -- TEST character type
 -- EXPECTED_STATUS_CODE 100
+module "main";
+
 main: func() -> u64 {
   my_char: var char = 'a';
 	my_char = '8';
@@ -29,6 +35,8 @@ main: func() -> u64 {
 
 -- TEST cannot add integers of different types
 -- EXPECTED_COMPILATION_ERROR Variable my_i32 does not have expected type P_I64
+module "main";
+
 main: func() -> i32 {
 	my_i32: i32 = 100;
 	my_i64: i64 = 101;
@@ -38,6 +46,8 @@ main: func() -> i32 {
 
 -- TEST Attempting to store constant value too large for i8
 -- EXPECTED_COMPILATION_ERROR Value 200 does not fit in i8 integer
+module "main";
+
 main: func() -> i8 {
 	my_i8: i8 = 200;
 	return my_i8;
@@ -45,6 +55,8 @@ main: func() -> i8 {
 
 -- TEST Attempting to store constant value too large for u8
 -- EXPECTED_COMPILATION_ERROR Value 256 does not fit in u8 integer
+module "main";
+
 main: func() -> u8 {
 	my_u8: u8 = 256;
 	return my_u8;
@@ -52,6 +64,8 @@ main: func() -> u8 {
 
 -- TEST Attempting to store constant value too large for i16
 -- EXPECTED_COMPILATION_ERROR Value 32768 does not fit in i16 integer
+module "main";
+
 main: func() -> i16 {
 	my_i16: i16 = 32768;
 	return my_i16;
@@ -59,6 +73,8 @@ main: func() -> i16 {
 
 -- TEST Attempting to store constant value too small for u16
 -- EXPECTED_COMPILATION_ERROR Unable to convert negative value -1 to unsigned integer
+module "main";
+
 main: func() -> u16 {
 	my_u16: u16 = -1;
 	return my_u16;
@@ -66,6 +82,8 @@ main: func() -> u16 {
 
 -- TEST Attempting to store constant value too small for i32
 -- EXPECTED_COMPILATION_ERROR Value -2200000000 does not fit in i32 integer
+module "main";
+
 main: func() -> i32 {
 	my_i32: i32 = -2200000000;
 	return my_i32;
@@ -73,6 +91,8 @@ main: func() -> i32 {
 
 -- TEST Attempting to store constant value too large for u32
 -- EXPECTED_COMPILATION_ERROR Value 4294967296 does not fit in u32 integer
+module "main";
+
 main: func() -> u32 {
 	my_u32: u32 = 4294967296;
 	return my_u32;
@@ -80,6 +100,8 @@ main: func() -> u32 {
 
 -- TEST Attempting to store constant value too small for i64
 -- EXPECTED_COMPILATION_ERROR Failed to convert numerical token -9223372036854775809 into integer
+module "main";
+
 main: func() -> i64 {
 	my_i64: i64 = -9223372036854775809;
 	return my_i64;
@@ -87,6 +109,8 @@ main: func() -> i64 {
 
 -- TEST Attempting to store constant value too small for u64
 -- EXPECTED_COMPILATION_ERROR Unable to convert negative value -9223372036854775809 to unsigned integer
+module "main";
+
 main: func() -> u64 {
 	my_u64: u64 = -9223372036854775809;
 	return my_u64;
@@ -94,6 +118,8 @@ main: func() -> u64 {
 
 -- TEST Attempting to store multiple characters in single character variable
 -- EXPECTED_COMPILATION_ERROR Failed to process token starting from: e
+module "main";
+
 main: func() -> i8 {
 	my_char: char = 'test';
 	return 100;
@@ -101,6 +127,8 @@ main: func() -> i8 {
 
 -- TEST Attempting to store character as u8
 -- EXPECTED_COMPILATION_ERROR Character literal t used in non-character expression type P_U8
+module "main";
+
 main: func() -> u8 {
 	my_char: u8 = 't';
 	return my_char;

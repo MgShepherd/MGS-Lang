@@ -49,13 +49,8 @@ unsigned char analyse_module(Module *module) {
 }
 
 unsigned char sort_modules(Module *modules, size_t num_modules) {
-  // No sorting required if either none or only a single module is provided
-  if (num_modules == 0 || num_modules == 1) {
-    return 0;
-  }
-
   size_t sorted_idx = 0;
-  while (sorted_idx < num_modules - 1) {
+  while (sorted_idx < num_modules) {
     if (modules[sorted_idx].includes.count == 0) {
       sorted_idx++;
       continue;

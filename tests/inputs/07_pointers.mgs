@@ -1,5 +1,7 @@
 -- TEST basic integer pointer
 -- EXPECTED_STATUS_CODE 10
+module "main";
+
 main: func() -> i64 {
   x: i64 = 10;
   y: *i64 = &x;
@@ -8,6 +10,8 @@ main: func() -> i64 {
 
 -- TEST basic variable integer pointer
 -- EXPECTED_STATUS_CODE 100
+module "main";
+
 main: func() -> i64 {
   x: var i64 = 10;
   y: *var i64 = &x;
@@ -17,6 +21,8 @@ main: func() -> i64 {
 
 -- TEST basic array access pointer
 -- EXPECTED_STATUS_CODE 11
+module "main";
+
 main: func() -> i64 {
   my_array: []var i64 = [10, 11, 12, 13, 14, 15, 16];
   y: *i64 = &my_array[1];
@@ -25,6 +31,8 @@ main: func() -> i64 {
 
 -- TEST basic struct access pointer
 -- EXPECTED_STATUS_CODE 30
+module "main";
+
 Person: struct {
   age: i64
 };
@@ -38,6 +46,8 @@ main: func() -> i64 {
 
 -- TEST accessing field from pointer to struct
 -- EXPECTED_STATUS_CODE 50
+module "main";
+
 Person: struct {
   age: i64
 };
@@ -52,6 +62,8 @@ main: func() -> i64 {
 
 -- TEST passing pointer to function
 -- EXPECTED_STATUS_CODE 20
+module "main";
+
 my_func: func(x: *var i64) -> void {
   *x = 20;
 }
@@ -64,6 +76,8 @@ main: func() -> i64 {
 
 -- TEST Using pointer data type when expression is not a pointer
 -- EXPECTED_COMPILATION_ERROR Variable x does not have expected type POINTER
+module "main";
+
 main: func() -> i64 {
   x: i64 = 10;
   y: *i64 = x;
@@ -72,6 +86,8 @@ main: func() -> i64 {
 
 -- TEST Using variable reference when expression is not a pointer type
 -- EXPECTED_COMPILATION_ERROR Attempted to use reference operation in non-pointer expression type: P_I64
+module "main";
+
 main: func() -> i64 {
   x: i64 = 10;
   y: i64 = &x;
@@ -80,6 +96,8 @@ main: func() -> i64 {
 
 -- TEST Attempting to take reference of something which is not an identifier
 -- EXPECTED_COMPILATION_ERROR Reference operation not supported for terminal type
+module "main";
+
 main: func() -> i64 {
   y: i64 = &10;
   return 12;
@@ -87,6 +105,8 @@ main: func() -> i64 {
 
 -- TEST Attempting to take variable reference to a const identifier
 -- EXPECTED_COMPILATION_ERROR Attempted to take variable reference to const identifier
+module "main";
+
 main: func() -> i64 {
   x: i64 = 10;
   y: *var i64 = &x;
@@ -95,6 +115,8 @@ main: func() -> i64 {
 
 -- TEST Attempting to take variable reference to element of const array
 -- EXPECTED_COMPILATION_ERROR Attempted to take variable reference to const identifier
+module "main";
+
 main: func() -> i64 {
   x: []i64 = [12, 13, 14, 15, 16];
   y: *var i64 = &x[0];
@@ -103,6 +125,8 @@ main: func() -> i64 {
 
 -- TEST Attempting to take variable reference to element of const struct
 -- EXPECTED_COMPILATION_ERROR Attempted to take variable reference to const identifier
+module "main";
+
 Person: struct {
   age: i64
 };

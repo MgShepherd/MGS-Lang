@@ -23,6 +23,7 @@
 Function build_write_function(ParseState *state);
 
 unsigned char parse_include(Include *include, ParseState *state);
+unsigned char parse_module_name(Module *module, ParseState *state);
 
 void module_init(Module *module) {
   module->identifiers.elements = NULL;
@@ -51,6 +52,11 @@ unsigned char parse_module(Module *module) {
   dyn_array_init(&state.identifiers, sizeof(Identifier), NUM_VARIABLES_ESTIMATE);
 
   dyn_array_insert(&module->functions, build_write_function(&state));
+
+  if (parse_module_name(module, &state) != 0) {
+    fprintf(stderr, "Failed to parse module name at start of module at file path %s\n", module->file_path);
+    return 1;
+  }
 
   while (state.idx < module->tokens.count) {
     // idx + 2 should contain what type of construct this is (idx should be identifer, idx+1 should be ':')
@@ -175,6 +181,33 @@ unsigned char parse_include(Include *include, ParseState *state) {
   }
   assert(module_name_tok->item != NULL);
   include->module_name = module_name_tok->item;
+
+  if (expect_next(T_SEMI, state) == NULL) {
+    fprintf(stderr, "Expected ';' after include definition\n");
+    return 1;
+  }
+
+  return 0;
+}
+
+unsigned char parse_module_name(Module *module, ParseState *state) {
+  if (expect_next(T_MODULE, state) == NULL) {
+    fprintf(stderr, "Expected module name definition\n");
+    return 1;
+  }
+
+  const Token *module_name_tok = expect_next(T_STRING_LIT, state);
+  if (module_name_tok == NULL) {
+    fprintf(stderr, "Expected module name statement to provide a string literal name\n");
+    return 1;
+  }
+  assert(module_name_tok->item != NULL);
+  module->name = module_name_tok->item;
+
+  if (expect_next(T_SEMI, state) == NULL) {
+    fprintf(stderr, "Expected ';' after module definition\n");
+    return 1;
+  }
 
   return 0;
 }

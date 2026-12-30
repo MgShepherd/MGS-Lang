@@ -15,31 +15,39 @@ type Test struct {
 	ExitCode         *int
 	CompilationError *string
 	StdoutOutput     *string
-	Body             string
+	Modules          []string
 }
 
 const buildPath = "./build/"
 const compilerExecName = "mgs"
 
-func (t Test) IsHeaderFilled() bool {
-	return t.Name != nil && (t.ExitCode != nil || t.CompilationError != nil || t.StdoutOutput != nil)
-}
-
-func (t Test) IsHeaderEmpty() bool {
-	return t.Name == nil && t.ExitCode == nil && t.CompilationError == nil && t.StdoutOutput == nil
-}
-
 func (t Test) String() string {
-	return fmt.Sprintf("TEST\nName: %s\nExpected Exit Code: %d\nBody:\n%s\n", *t.Name, *t.ExitCode, t.Body)
-}
+	var sb strings.Builder
+	fmt.Fprintf(&sb, "TEST\nName: %s\nExpected Exit Code: %d\n", *t.Name, *t.ExitCode)
 
-func (t Test) Run(outFile *os.File) error {
-	_, err := outFile.WriteString(t.Body)
-	if err != nil {
-		return errors.Join(errors.New("failed to write test data to file"), err)
+	for _, module := range t.Modules {
+		fmt.Fprintf(&sb, "%s\n", module)
 	}
 
-	compileCmd := exec.Command(fmt.Sprintf("%s%s", buildPath, compilerExecName), outFile.Name(), fmt.Sprintf("--output-folder=%s", buildPath))
+	return sb.String()
+}
+
+func (t Test) Run(outFiles []*os.File) error {
+	if len(outFiles) != len(t.Modules) {
+		return errors.New("number of output files does not match number of modules")
+	}
+
+	compileCmd := exec.Command(fmt.Sprintf("%s%s", buildPath, compilerExecName))
+	for i, module := range t.Modules {
+		_, err := outFiles[i].WriteString(module)
+		if err != nil {
+			return errors.Join(errors.New("failed to write test data to file"), err)
+		}
+
+		compileCmd.Args = append(compileCmd.Args, outFiles[i].Name())
+	}
+	compileCmd.Args = append(compileCmd.Args, fmt.Sprintf("--output-folder=%s", buildPath))
+
 	var stderr bytes.Buffer
 	compileCmd.Stderr = &stderr
 
@@ -63,7 +71,8 @@ func (t Test) Run(outFile *os.File) error {
 		return fmt.Errorf("[ERROR]:\tExpected compilation error, but code compiled successfully")
 	}
 
-	fileNameNoExt := utils.GetFileNameWithoutExtension(outFile.Name())
+	// TODO: We are currently always naming the exectuable based on the first provided file name, is there a better approach for this
+	fileNameNoExt := utils.GetFileNameWithoutExtension(outFiles[0].Name())
 	defer os.Remove(fmt.Sprintf("%s%s.o", buildPath, fileNameNoExt))
 	defer os.Remove(fmt.Sprintf("%s%s", buildPath, fileNameNoExt))
 

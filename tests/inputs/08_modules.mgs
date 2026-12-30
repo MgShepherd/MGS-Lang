@@ -1,3 +1,20 @@
+-- TEST multiple modules involved in compilation
+-- EXPECTED_STATUS_CODE 22
+module "main";
+
+include "other";
+
+main: func() -> i64 {
+  return other::example(10, 12);
+}
+
+-- MODULE
+module "other";
+
+example: func(x: i64, y: i64) -> i64 {
+  return x + y;
+}
+
 -- TEST no module name provided
 -- EXPECTED_COMPILATION_ERROR Expected module name definition
 main: func() -> i64 {
@@ -11,5 +28,51 @@ example: struct {};
 module "main";
 
 main: func() -> i64 {
+  return 10;
+}
+
+-- TEST including undefined module
+-- EXPECTED_COMPILATION_ERROR Unable to find module other required in module main
+module "main";
+
+include "other";
+
+main: func() -> i64 {
+  return 10;
+}
+
+-- TEST using undefined function from another module
+-- EXPECTED_COMPILATION_ERROR Undefined function undefined in module other
+module "main";
+
+include "other";
+
+main: func() -> i64 {
+  return other::undefined();
+}
+
+-- MODULE
+module "other";
+
+example: func() -> i64 {
+  return 10;
+}
+
+-- TEST circular includes
+-- EXPECTED_COMPILATION_ERROR Circular dependency detected between modules main and other
+module "main";
+
+include "other";
+
+main: func() -> i64 {
+  return other::example();
+}
+
+-- MODULE
+module "other";
+
+include "main";
+
+example: func() -> i64 {
   return 10;
 }

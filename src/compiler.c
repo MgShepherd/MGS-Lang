@@ -10,8 +10,10 @@
 
 #define BUILD_FOLDER "build/"
 #define OBJ_EXTENSION ".o"
+#define MAIN_MODULE_NAME "main"
 
 unsigned char objs_to_executable(char **input_files, size_t num_files, const char *output_file);
+unsigned char check_module_names(Module *modules, size_t num_modules);
 
 unsigned char parse_modules(Module *modules, size_t num_modules) {
   for (size_t i = 0; i < num_modules; i++) {
@@ -47,12 +49,17 @@ unsigned char analyse_modules(Module *modules, size_t num_modules) {
     return 1;
   }
 
+  if (check_module_names(modules, num_modules) != 0) {
+    return 1;
+  }
+
   for (size_t i = 0; i < num_modules; i++) {
     if (analyse_module(&modules[i]) != 0) {
       fprintf(stderr, "Failed to analyse module structure\n");
       return 1;
     }
   }
+
   return 0;
 }
 
@@ -136,5 +143,29 @@ unsigned char objs_to_executable(char **input_files, size_t num_files, const cha
   }
 
   free(command);
+  return 0;
+}
+
+unsigned char check_module_names(Module *modules, size_t num_modules) {
+  bool found_main = false;
+
+  for (size_t i = 0; i < num_modules; i++) {
+    if (strcmp(modules[i].name, MAIN_MODULE_NAME) == 0) {
+      found_main = true;
+    }
+
+    for (size_t j = 0; j < i; j++) {
+      if (strcmp(modules[i].name, modules[j].name) == 0) {
+        fprintf(stderr, "Module name %s used multiple times\n", modules[i].name);
+        return 1;
+      }
+    }
+  }
+
+  if (!found_main) {
+    fprintf(stderr, "All programs must provide a main module\n");
+    return 1;
+  }
+
   return 0;
 }

@@ -21,6 +21,43 @@ main: func() -> i64 {
   return 10;
 }
 
+-- TEST no main module provided
+-- EXPECTED_COMPILATION_ERROR All programs must provide a main module
+module "other";
+
+main: func() -> i64 {
+  return 10;
+}
+
+
+-- TEST multiple modules with the same name
+-- EXPECTED_COMPILATION_ERROR Module name other used multiple times
+module "main";
+
+include "other";
+
+main: func() -> i64 {
+  return other::test();
+}
+
+test: func() -> i64 {
+  return 10;
+}
+
+-- MODULE
+module "other";
+
+test2: func() -> i64 {
+  return 12;
+}
+
+-- MODULE
+module "other";
+
+test: func() -> i64 {
+  return 13;
+}
+
 -- TEST module name not the first statement in module
 -- EXPECTED_COMPILATION_ERROR Expected module name definition
 example: struct {};
